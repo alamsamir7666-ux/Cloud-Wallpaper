@@ -145,6 +145,7 @@ fun ExtensionsScreen(
                         copyRepoDetails(clipboard, repo)
                         scope.launch { snackbarHostState.showSnackbar(copiedMessage) }
                     },
+                    onAddRepository = { showAddRepo = true },
                 )
             }
         }
