@@ -43,6 +43,7 @@ val md_light_surfaceContainerLow = Color(0xFFF0F4F4)
 val md_light_surfaceContainer = Color(0xFFEAF0F0)
 val md_light_surfaceContainerHigh = Color(0xFFE4EBEB)
 val md_light_surfaceContainerHighest = Color(0xFFDEE5E5)
+
 // surfaceBright/Dim complete the M3 surface set (dialogs, menus) in the
 // same family.
 val md_light_surfaceBright = Color(0xFFF5F8F8)

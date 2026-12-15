@@ -111,7 +111,8 @@ fun CloudimageNavHost(
                 ),
         ) { entry ->
             val tab =
-                entry.arguments?.getString("tab")
+                entry.arguments
+                    ?.getString("tab")
                     ?.let { stored -> runCatching { LibraryTab.valueOf(stored) }.getOrNull() }
                     ?: LibraryTab.FAVORITES
             LibraryScreen(
