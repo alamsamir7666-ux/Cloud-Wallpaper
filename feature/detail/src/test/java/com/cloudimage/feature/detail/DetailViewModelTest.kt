@@ -33,11 +33,15 @@ import com.cloudimage.core.testing.FakeWallpaperSources
 import com.cloudimage.core.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -54,6 +58,21 @@ import java.io.File
 class DetailViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
+
+    /**
+     * The DataStore actor's home for this test method: unconfined like the
+     * Main the rule installs (everything runs eagerly, nothing parks on a
+     * scheduler the test never advances), and cancelled in [After] — which
+     * runs before the rule's resetMain, so the actor never delivers an
+     * emission into a Main that no longer exists (runs five and six's
+     * UncaughtExceptionsBeforeTest).
+     */
+    private val prefsScope = TestScope(UnconfinedTestDispatcher())
+
+    @After
+    fun cancelPrefsActor() {
+        prefsScope.cancel()
+    }
 
     private val applier = FakeWallpaperApplier()
     private val saver = FakeWallpaperSaver()
@@ -125,16 +144,15 @@ class DetailViewModelTest {
             sources = sources,
             viewerSession = session,
             // UI-audit R09: a real DataStore-backed repository over a temp
-            // file, the Browse test's house pattern — the apply-target
-            // memory must survive exactly as it will on a device. The file
-            // lives in the JVM temp dir with deleteOnExit: unlike
-            // TemporaryFolder (whose assureDeletion removed it under the
-            // feet of DataStore's still-live IO actor — the source of run
-            // five's leaked FileNotFoundExceptions), nobody deletes it
-            // mid-write, and the actor dies with the forked test JVM.
+            // file — the apply-target memory must behave exactly as it will
+            // on a device. The file lives in the JVM temp dir with
+            // deleteOnExit (nobody deletes it mid-write), and the actor
+            // rides prefsScope, cancelled in @After before the Main rule
+            // resets — so it can never deliver an emission into a Main
+            // that no longer exists (runs five and six's leak).
             userPreferencesRepository =
                 UserPreferencesRepository(
-                    PreferenceDataStoreFactory.create {
+                    PreferenceDataStoreFactory.create(scope = prefsScope) {
                         File.createTempFile("detail_prefs_", ".preferences_pb").apply { deleteOnExit() }
                     },
                 ),
