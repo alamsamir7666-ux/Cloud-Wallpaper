@@ -488,6 +488,7 @@ private fun GridColumnsRow(
  * the grid-columns row above it. AMOLED keeps its black even when dynamic
  * color is on; the other modes follow the dynamic palette when available.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ThemeModeRow(
     selected: ThemeMode,

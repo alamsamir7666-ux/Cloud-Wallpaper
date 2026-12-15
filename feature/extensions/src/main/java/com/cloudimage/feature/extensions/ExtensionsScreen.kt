@@ -196,6 +196,7 @@ private fun RepoBrowserList(
     onOpenRepo: (StoredRepo) -> Unit,
     onRemoveRepo: (StoredRepo) -> Unit,
     onCopyRepo: (StoredRepo) -> Unit,
+    onAddRepository: () -> Unit,
 ) {
     LazyColumn(
         contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 24.dp),
@@ -209,7 +210,7 @@ private fun RepoBrowserList(
             )
         }
         if (state.repos.isEmpty()) {
-            item { ReposEmptyState(onAddRepository = { showAddRepo = true }) }
+            item { ReposEmptyState(onAddRepository = onAddRepository) }
         } else {
             items(
                 state.repos,

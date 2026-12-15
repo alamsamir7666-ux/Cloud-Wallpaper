@@ -11,6 +11,7 @@ import com.cloudimage.core.data.repository.SaveResult
 import com.cloudimage.core.data.repository.SourceCapability
 import com.cloudimage.core.data.repository.SourceInfo
 import com.cloudimage.core.data.viewer.ViewerSession
+import com.cloudimage.core.datastore.UserPreferencesRepository
 import com.cloudimage.core.model.Downloaded
 import com.cloudimage.core.model.Favorite
 import com.cloudimage.core.model.HistoryAction
@@ -23,7 +24,6 @@ import com.cloudimage.core.network.NetworkResult
 import com.cloudimage.core.search.GLOBAL_SEARCH_PROVIDER_ID
 import com.cloudimage.core.search.SearchBackendConfig
 import com.cloudimage.core.search.SearchVariantName
-import com.cloudimage.core.datastore.UserPreferencesRepository
 import com.cloudimage.core.testing.FakeDownloadsRepository
 import com.cloudimage.core.testing.FakeFavoritesRepository
 import com.cloudimage.core.testing.FakeHistoryRepository
@@ -33,7 +33,6 @@ import com.cloudimage.core.testing.FakeWallpaperSources
 import com.cloudimage.core.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -117,7 +116,6 @@ class DetailViewModelTest {
     private fun createViewModel(
         encoded: String?,
         session: ViewerSession = viewerSession,
-        scope: TestScope = TestScope(),
     ): DetailViewModel =
         DetailViewModel(
             savedStateHandle = SavedStateHandle(mapOf(DetailDestination.arg to encoded)),
@@ -135,7 +133,7 @@ class DetailViewModelTest {
             // memory must survive exactly as it will on a device.
             userPreferencesRepository =
                 UserPreferencesRepository(
-                    PreferenceDataStoreFactory.create(scope = scope.backgroundScope) {
+                    PreferenceDataStoreFactory.create {
                         tmpFolder.newFile("detail_prefs_${System.nanoTime()}.preferences_pb")
                     },
                 ),
