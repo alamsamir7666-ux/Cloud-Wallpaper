@@ -40,7 +40,16 @@
     <string name="detail_copy_id">Copy wallpaper ID</string>
     <string name="detail_id_copied">Wallpaper ID copied</string>
     <string name="detail_search_tag_action">Search this tag</string>
-    <string name="detail_info_hint">Swipe up for details</string>
+    <!-- UI-audit R10: the info entry point moved from the swipe-up pill
+         into the floating bar, and the sheet it opens grew the similar
+         wallpapers' second page. -->
+    <string name="detail_open_info">Wallpaper info and similar</string>
+    <plurals name="detail_open_info_with_similar">
+        <item quantity="one">Wallpaper info and %d similar wallpaper</item>
+        <item quantity="other">Wallpaper info and %d similar wallpapers</item>
+    </plurals>
+    <string name="detail_info_tab_details">Details</string>
+    <string name="detail_info_tab_similar">Similar</string>
     <string name="detail_info_tags">Tags</string>
     <string name="detail_info_resolution">Resolution</string>
     <string name="detail_info_file_size">File size</string>

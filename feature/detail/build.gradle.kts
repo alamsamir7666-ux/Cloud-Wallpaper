@@ -16,6 +16,8 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:data"))
     implementation(project(":core:search"))
+    // UI-audit R10: the two-page info sheet's tabs are the house PillTabRow.
+    implementation(project(":core:designsystem"))
 
     // UI-audit R04: WindowCompat insets controller for the viewer's
     // status-bar icon appearance.

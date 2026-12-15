@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitPointerUpOrCancellation
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
@@ -140,6 +141,7 @@ internal fun WallpaperViewerPage(
     onDismiss: () -> Unit,
     onOpenInfo: () -> Unit,
     onZoomedChange: (Boolean) -> Unit,
+    onChromeToggle: () -> Unit = {},
     resolutionFailed: Boolean = false,
     onRetryResolution: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -184,6 +186,7 @@ internal fun WallpaperViewerPage(
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val currentOnOpenInfo by rememberUpdatedState(onOpenInfo)
     val currentOnZoomedChange by rememberUpdatedState(onZoomedChange)
+    val currentOnChromeToggle by rememberUpdatedState(onChromeToggle)
 
     // Leave the registry clean for the next wallpaper.
     DisposableEffect(url) {
@@ -280,6 +283,22 @@ internal fun WallpaperViewerPage(
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             currentOnOpenInfo()
                         },
+                    )
+                    // UI-audit R10: a plain tap on the picture is the one
+                    // thing a wallpaper viewer owes its user — an instant,
+                    // unobstructed view. The detector sits BESIDE the
+                    // dismiss drag on the same wrapper and shares its
+                    // guards: it stands down while zoomed (the zoomable
+                    // owns every gesture then), while a dismiss is in
+                    // flight, and on any gesture that crossed slop without
+                    // being a tap (a drag, a pinch taking shape, a
+                    // double-tap zoom — its second down arrives inside the
+                    // double-tap window and is swallowed). Only a lone,
+                    // unhurried single tap ever toggles the chrome.
+                    .pictureTapToggle(
+                        zoomFraction = { zoomableState.zoomFraction ?: 0f },
+                        dismissing = { motion.dismissing.value },
+                        onToggle = { currentOnChromeToggle() },
                     ),
         ) {
             // Everything the finger moves travels together — the backdrop,
@@ -557,6 +576,75 @@ private fun Modifier.verticalDismissDrag(
     }
 
 /**
+ * UI-audit R10: the single-tap chrome toggle for the fullscreen picture.
+ *
+ * Deliberately not compose's stock tap-detector helper: its onDoubleTap
+ * path parks the first tap for the whole double-tap window before
+ * acting, so every plain tap would lag a third of a second behind the
+ * finger — and its null-onDoubleTap configuration lets the second tap
+ * fall through, which would toggle the chrome right after a double-tap
+ * zoom engaged it. This detector instead acts on the FIRST up that no
+ * one else wanted, and owes its double-tap safety to timing alone:
+ *
+ * - the first tap toggles immediately;
+ * - a second down arriving inside the double-tap window (300 ms — the
+ *   same constant compose's own tap detectors use) flips a flag whose
+ *   ONLY effect is to swallow the second tap's toggle, so telephoto's
+ *   double-tap zoom runs its full second-press gesture undisturbed —
+ *   the zoom already engaged on that press before any up could fire;
+ * - any gesture that crossed slop (a drag, a pinch taking shape) never
+ *   reaches the up this detector waits for, and the dismiss-drag layer
+ *   beside it consumes the moves anyway.
+ *
+ * The guards mirror [verticalDismissDrag]'s: no participation while
+ * zoomed (the zoomable owns the finger for the whole gesture), none
+ * while a dismiss exit owns the screen.
+ */
+private fun Modifier.pictureTapToggle(
+    zoomFraction: () -> Float,
+    dismissing: () -> Boolean,
+    onToggle: () -> Unit,
+): Modifier =
+    pointerInput(Unit) {
+        val doubleTapWindowMs = DOUBLE_TAP_WINDOW_MS
+        var lastTapUpAt = 0L
+        var swallowNextTap = false
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+
+            // Same guards as the dismiss drag: zoomed or dismissing, the
+            // finger is spoken for.
+            if (zoomFraction() > ZOOMED_FRACTION || dismissing()) {
+                return@awaitEachGesture
+            }
+
+            // A down inside the double-tap window belongs to the zoomable's
+            // double-tap: swallow this gesture's toggle and stand down.
+            val now = down.uptimeMillis
+            val withinWindow = now - lastTapUpAt <= doubleTapWindowMs
+            if (withinWindow) {
+                swallowNextTap = true
+                return@awaitEachGesture
+            }
+            swallowNextTap = false
+
+            // Wait for the finger to lift without anything else claiming the
+            // gesture: any move consumed by a sibling (the zoomable's slop
+            // helper taking a pinch or pan, the dismiss layer locking a
+            // drag) makes the await give up and this down was not a tap.
+            val up = awaitPointerUpOrCancellation(down.id) ?: return@awaitEachGesture
+            if (up.isConsumed) return@awaitEachGesture
+
+            // A lone, unhurried tap: toggle the chrome and remember the
+            // timing so a quickly following second press is not mistaken
+            // for another one.
+            lastTapUpAt = up.uptimeMillis
+            if (!swallowNextTap) onToggle()
+            swallowNextTap = false
+        }
+    }
+
+/**
  * A compact glass chip reporting image download progress: a determinate
  * ring plus percent when the server declared a length, an indeterminate
  * ring plus megabytes-so-far when it did not. Announced politely to
@@ -681,6 +769,13 @@ private val DETAILS_NUDGE_CAP = 24.dp
 
 /** Grace before the blurred backdrop and progress chip show themselves. */
 private const val LOADING_FURNITURE_GRACE_MS = 150L
+
+/**
+ * UI-audit R10: the window inside which a second tap belongs to the
+ * zoomable's double-tap zoom, not the chrome toggle — the same value
+ * compose's own tap detectors use.
+ */
+private const val DOUBLE_TAP_WINDOW_MS = 300L
 
 /** Backoff before the one automatic retry a failed load gets. */
 private const val AUTO_RETRY_BACKOFF_MS = 4_000L
