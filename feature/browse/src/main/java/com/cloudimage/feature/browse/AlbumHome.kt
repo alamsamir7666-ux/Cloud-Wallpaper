@@ -101,6 +101,10 @@ internal fun AlbumsHome(
                     onWallpaperClick = onWallpaperClick,
                     onRetry = onRetry,
                     onOpenSite = onOpenSite,
+                    favoriteKeys = favoriteKeys,
+                    downloadedKeys = downloadedKeys,
+                    onToggleFavorite = onToggleFavorite,
+                    onShareLink = onShareLink,
                 )
             }
         } else {
@@ -270,6 +274,11 @@ private fun AlbumWallpaperGrid(
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
     onRetry: () -> Unit,
     onOpenSite: (String) -> Unit,
+    // UI-audit R13: the card badges' and menu's wiring.
+    favoriteKeys: Set<String>,
+    downloadedKeys: Set<String>,
+    onToggleFavorite: (Wallpaper) -> Unit,
+    onShareLink: (Wallpaper) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyVerticalStaggeredGrid(

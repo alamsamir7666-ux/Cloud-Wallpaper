@@ -35,6 +35,7 @@ import com.cloudimage.core.designsystem.CloudimageLoadingPlaceholder
 import com.cloudimage.core.designsystem.GridFooter
 import com.cloudimage.core.designsystem.PillTabRow
 import com.cloudimage.core.designsystem.WallpaperCard
+import com.cloudimage.core.designsystem.WallpaperCardActions
 import com.cloudimage.core.model.Wallpaper
 
 /**
