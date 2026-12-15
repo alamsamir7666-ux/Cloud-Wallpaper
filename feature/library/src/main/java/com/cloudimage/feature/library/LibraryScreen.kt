@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.HistoryEdu
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,12 +51,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.cloudimage.core.designsystem.CloudimageEmptyState
 import com.cloudimage.core.designsystem.PillTabRow
 import com.cloudimage.core.designsystem.WallpaperCard
 import com.cloudimage.core.model.HistoryAction
@@ -462,42 +461,26 @@ private fun relativeTime(atMillis: Long): String = remember(atMillis) { DateUtil
 
 private fun Modifier.clickableRow(onClick: () -> Unit): Modifier = this.clickable(onClick = onClick)
 
+/**
+ * UI-audit R12: the shared [CloudimageEmptyState] — the R03 rule (an
+ * empty tab offers its next step) is now structural, in the design
+ * system, identical to every other screen's empty state.
+ */
 @Composable
 private fun LibraryEmpty(
     icon: ImageVector,
     titleRes: Int,
     bodyRes: Int,
     modifier: Modifier = Modifier,
-    // UI-audit R03: an empty tab offers its natural next step instead of
-    // explaining itself and stopping.
     actionLabelRes: Int? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier.fillMaxSize().padding(32.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(56.dp),
-        )
-        Text(
-            text = stringResource(titleRes),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            text = stringResource(bodyRes),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (actionLabelRes != null && onAction != null) {
-            FilledTonalButton(onClick = onAction) {
-                Text(stringResource(actionLabelRes))
-            }
-        }
-    }
+    CloudimageEmptyState(
+        icon = icon,
+        title = stringResource(titleRes),
+        body = stringResource(bodyRes),
+        actionLabel = actionLabelRes?.let { stringResource(it) },
+        onAction = onAction,
+        modifier = modifier,
+    )
 }

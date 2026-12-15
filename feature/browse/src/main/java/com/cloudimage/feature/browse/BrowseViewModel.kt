@@ -183,6 +183,12 @@ data class BrowseUiState(
      * the first section).
      */
     val homeTabKey: String? = null,
+    /**
+     * UI-audit R13: the favourite/downloaded keys ("providerId:id") every
+     * card in the feed consults — one observe, one set lookup per cell.
+     */
+    val favoriteKeys: Set<String> = emptySet(),
+    val downloadedKeys: Set<String> = emptySet(),
     /** The section title when the grid was opened through See-all. */
     val scopeTitle: String? = null,
     /** The section's source when the grid is scoped; the search then runs pinned to it. */
@@ -326,6 +332,9 @@ class BrowseViewModel
         private val userPreferencesRepository: UserPreferencesRepository,
         private val historyRepository: HistoryRepository,
         private val cloudflareBypasser: CloudflareBypasser,
+        // UI-audit R13: the card badges' sources.
+        private val favoritesRepository: com.cloudimage.core.data.repository.FavoritesRepository,
+        private val downloadsRepository: com.cloudimage.core.data.repository.DownloadsRepository,
     ) : ViewModel() {
         private val _state = MutableStateFlow(BrowseUiState())
         val state: StateFlow<BrowseUiState> = _state.asStateFlow()
@@ -414,6 +423,27 @@ class BrowseViewModel
         private var storedApiKeyIds: Set<String> = emptySet()
 
         init {
+            // UI-audit R13: the feed's cards read their favourite/downloaded
+            // state from two key sets; both flows are Room-driven and only
+            // re-emit when the tables actually change.
+            favoritesRepository
+                .observeFavorites()
+                .onEach { favorites ->
+                    val keys =
+                        favorites
+                            .map { f -> "${f.wallpaper.providerId}:${f.wallpaper.id}" }
+                            .toSet()
+                    _state.update { it.copy(favoriteKeys = keys) }
+                }.launchIn(viewModelScope)
+            downloadsRepository
+                .observeDownloads()
+                .onEach { downloads ->
+                    val keys =
+                        downloads
+                            .map { d -> "${d.wallpaper.providerId}:${d.wallpaper.id}" }
+                            .toSet()
+                    _state.update { it.copy(downloadedKeys = keys) }
+                }.launchIn(viewModelScope)
             var preferencesSeen = false
             userPreferencesRepository.preferences
                 .onEach { preferences ->
@@ -856,6 +886,15 @@ class BrowseViewModel
                     sourceFailures = emptyList(),
                 )
             }
+        }
+
+        /**
+         * UI-audit R13: the card's long-press favourite toggle — the same
+         * repo call the viewer's heart makes, without the detour. The
+         * key-set flow above re-renders the badge the moment Room writes.
+         */
+        fun onToggleFavorite(wallpaper: Wallpaper) {
+            viewModelScope.launch { favoritesRepository.toggleFavorite(wallpaper) }
         }
 
         /** Retry from wherever the feed died: empty restarts, tail appends. */

@@ -18,6 +18,8 @@ import com.cloudimage.core.model.WallpaperSorting
 import com.cloudimage.core.network.CloudflareBypasser
 import com.cloudimage.core.network.NetworkError
 import com.cloudimage.core.network.NetworkResult
+import com.cloudimage.core.testing.FakeDownloadsRepository
+import com.cloudimage.core.testing.FakeFavoritesRepository
 import com.cloudimage.core.testing.FakeHistoryRepository
 import com.cloudimage.core.testing.FakeWallpaperSources
 import com.cloudimage.core.testing.MainDispatcherRule
@@ -243,6 +245,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
             viewModel.state.first { !it.isFirstLoading }
 
@@ -280,6 +284,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
             viewModel.state.first { !it.isFirstLoading }
             preferences.setSfwOnly(false)
@@ -527,6 +533,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
             viewModel.state.first { it.sourceBar.isNotEmpty() && !it.isFirstLoading }
 
@@ -560,6 +568,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
 
             val state = viewModel.state.first { !it.isFirstLoading }
@@ -584,6 +594,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
             viewModel.state.first { !it.isFirstLoading }
 
@@ -620,6 +632,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
             viewModel.state.first { !it.isFirstLoading }
 
@@ -1089,6 +1103,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
             viewModel.state.first {
                 it.sections.isNotEmpty() &&
@@ -1147,6 +1163,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
             viewModel.state.first {
                 it.sections
@@ -1408,6 +1426,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
             viewModel.state.first { it.history == listOf("space", "nature") }
 
@@ -1433,6 +1453,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
             viewModel.state.first { it.history.isNotEmpty() }
 
@@ -1488,6 +1510,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
 
             val state = viewModel.state.first { !it.isFirstLoading }
@@ -1548,6 +1572,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
 
             val state =
@@ -1595,6 +1621,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
             viewModel.state.first { it.mode == BrowseMode.ALBUMS && !it.albumContent.isLoading }
 
@@ -1656,6 +1684,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
             viewModel.state.first { it.mode == BrowseMode.ALBUMS && !it.albumContent.isLoading }
 
@@ -1703,6 +1733,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
             viewModel.state.first { it.mode == BrowseMode.ALBUMS && !it.albumContent.isLoading }
 
@@ -1767,6 +1799,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
             val failed =
                 viewModel.state.first { it.mode == BrowseMode.ALBUMS && !it.isFirstLoading && it.albumContent.error != null }
@@ -1803,6 +1837,8 @@ class BrowseViewModelTest {
                     userPreferencesRepository = preferences,
                     historyRepository = history,
                     cloudflareBypasser = CloudflareBypasser.DISABLED,
+                    favoritesRepository = FakeFavoritesRepository(),
+                    downloadsRepository = FakeDownloadsRepository(),
                 )
             viewModel.state.first { it.mode == BrowseMode.ALBUMS && !it.albumContent.isLoading }
 
@@ -1829,6 +1865,8 @@ class BrowseViewModelTest {
             userPreferencesRepository = preferences,
             historyRepository = history,
             cloudflareBypasser = CloudflareBypasser.DISABLED,
+            favoritesRepository = FakeFavoritesRepository(),
+            downloadsRepository = FakeDownloadsRepository(),
         )
     }
 

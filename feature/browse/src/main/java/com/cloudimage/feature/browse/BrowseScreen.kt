@@ -1,6 +1,7 @@
 package com.cloudimage.feature.browse
 
 import android.app.Activity
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -79,6 +80,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -95,7 +97,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cloudimage.core.designsystem.CategorySidebar
 import com.cloudimage.core.designsystem.CategorySidebarEntry
 import com.cloudimage.core.designsystem.CategorySidebarHandle
+import com.cloudimage.core.designsystem.CloudimageErrorState
+import com.cloudimage.core.designsystem.GridFooter
 import com.cloudimage.core.designsystem.WallpaperCard
+import com.cloudimage.core.designsystem.WallpaperCardActions
 import com.cloudimage.core.model.Wallpaper
 
 /**
@@ -118,6 +123,9 @@ fun BrowseScreen(
     viewModel: BrowseViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // UI-audit R13: the card menu's share hands a plain text link to the
+    // system — no file pipeline, no FileProvider, nothing to stage.
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     var showFilters by remember { mutableStateOf(false) }
     var showSourceSheet by remember { mutableStateOf(false) }
@@ -244,6 +252,10 @@ fun BrowseScreen(
                         onBack = { viewModel.onAlbumBack() },
                         onRetry = viewModel::onRetry,
                         onOpenSite = onOpenSite,
+                        favoriteKeys = state.favoriteKeys,
+                        downloadedKeys = state.downloadedKeys,
+                        onToggleFavorite = viewModel::onToggleFavorite,
+                        onShareLink = { wallpaper -> shareWallpaperLink(context, wallpaper) },
                     )
 
                 state.mode == BrowseMode.SECTIONS && state.sections.isNotEmpty() ->
@@ -257,12 +269,15 @@ fun BrowseScreen(
                         onWallpaperClick = onWallpaperClick,
                         onLoadMoreSection = viewModel::loadMoreSection,
                         onOpenSite = onOpenSite,
+                        favoriteKeys = state.favoriteKeys,
+                        downloadedKeys = state.downloadedKeys,
+                        onToggleFavorite = viewModel::onToggleFavorite,
+                        onShareLink = { wallpaper -> shareWallpaperLink(context, wallpaper) },
                     )
 
                 state.showFullscreenError ->
                     FullScreenError(
                         error = state.error!!,
-                        errorDetail = state.errorDetail,
                         challengeUrl = state.errorChallengeUrl,
                         onRetry = viewModel::onRetry,
                         onOpenSite = onOpenSite,
@@ -285,6 +300,8 @@ fun BrowseScreen(
                         onWallpaperClick = onWallpaperClick,
                         onLoadMore = viewModel::loadMore,
                         onOpenSite = onOpenSite,
+                        onToggleFavorite = viewModel::onToggleFavorite,
+                        onShareLink = { wallpaper -> shareWallpaperLink(context, wallpaper) },
                     )
             }
         }
@@ -888,6 +905,9 @@ private fun BrowseGrid(
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
     onLoadMore: () -> Unit,
     onOpenSite: (String) -> Unit,
+    // UI-audit R13: the card badges' and menu's wiring.
+    onToggleFavorite: (Wallpaper) -> Unit,
+    onShareLink: (Wallpaper) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // True once the user scrolls within eight items of the end. Reading
@@ -932,6 +952,9 @@ private fun BrowseGrid(
             key = { index -> "${state.wallpapers[index].providerId}:${state.wallpapers[index].id}" },
         ) { index ->
             val wallpaper = state.wallpapers[index]
+            // UI-audit R13: the card shows its own state (favourite heart,
+            // downloaded check) and a long-press menu with the two actions
+            // that never needed the viewer: favourite and share-the-link.
             WallpaperCard(
                 wallpaper = wallpaper,
                 onClick = { onWallpaperClick(state.wallpapers, index) },
@@ -941,6 +964,13 @@ private fun BrowseGrid(
                     } else {
                         null
                     },
+                isFavorite = "${wallpaper.providerId}:${wallpaper.id}" in state.favoriteKeys,
+                isDownloaded = "${wallpaper.providerId}:${wallpaper.id}" in state.downloadedKeys,
+                cardActions =
+                    WallpaperCardActions(
+                        onToggleFavorite = { onToggleFavorite(wallpaper) },
+                        onShare = { onShareLink(wallpaper) },
+                    ),
             )
         }
 
@@ -948,8 +978,8 @@ private fun BrowseGrid(
             item(span = StaggeredGridItemSpan.FullLine, key = "footer") {
                 BrowseGridFooter(
                     isLoadingMore = state.isLoadingMore,
+                    endReached = state.endReached,
                     error = state.error,
-                    errorDetail = state.errorDetail,
                     challengeUrl = state.errorChallengeUrl,
                     onRetry = onLoadMore,
                     onOpenSite = onOpenSite,
@@ -959,54 +989,33 @@ private fun BrowseGrid(
     }
 }
 
+/**
+ * UI-audit R12: the merged feed's footer is the shared [GridFooter] in
+ * this module's words, now with the closing line (F22); the raw error
+ * detail is gone from the UI (F21).
+ */
 @Composable
 private fun BrowseGridFooter(
     isLoadingMore: Boolean,
+    endReached: Boolean,
     error: BrowseError?,
-    errorDetail: String?,
     challengeUrl: String?,
     onRetry: () -> Unit,
     onOpenSite: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    when {
-        isLoadingMore ->
-            Box(modifier = modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(modifier = Modifier.size(28.dp))
-            }
-
-        error != null ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.weight(1f, fill = false),
-                ) {
-                    Text(
-                        text = error.message(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        textAlign = TextAlign.Center,
-                    )
-                    errorDetail?.let { detail ->
-                        Text(
-                            text = detail,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                        )
-                    }
-                }
-                OpenSiteAction(challengeUrl = challengeUrl, onOpenSite = onOpenSite)
-                TextButton(onClick = onRetry) {
-                    Text(stringResource(R.string.browse_retry))
-                }
-            }
-    }
+    GridFooter(
+        endReached = endReached,
+        loadingMore = isLoadingMore,
+        error = error != null,
+        retryLabel = stringResource(R.string.browse_retry),
+        endReachedText = stringResource(R.string.browse_end_reached),
+        errorLabel = error?.message(),
+        openSiteLabel = if (challengeUrl != null) stringResource(R.string.browse_error_open_site) else null,
+        onOpenSite = if (challengeUrl != null) ({ onOpenSite(challengeUrl) }) else null,
+        onRetry = onRetry,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -1016,51 +1025,29 @@ private fun FullScreenLoading(modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * UI-audit R12: the full-screen error is the shared
+ * [CloudimageErrorState] — CloudOff instead of the raw "!" glyph
+ * (F20), the mapped sentence instead of the raw detail (F21), and the
+ * Cloudflare dead end's exit (v1.2.19) kept.
+ */
 @Composable
 private fun FullScreenError(
     error: BrowseError,
-    errorDetail: String?,
     challengeUrl: String?,
     onRetry: () -> Unit,
     onOpenSite: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier.fillMaxSize().padding(32.dp),
-    ) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.errorContainer) {
-            Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-                Text("!", color = MaterialTheme.colorScheme.onErrorContainer)
-            }
-        }
-        Text(
-            text = stringResource(R.string.browse_error_title),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            text = error.message(),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        errorDetail?.let { detail ->
-            Text(
-                text = detail,
-                style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        // The Cloudflare dead end's exit (v1.2.19): the story above says
-        // the verification could not be completed — this is the one
-        // action that can complete it.
-        OpenSiteAction(challengeUrl = challengeUrl, onOpenSite = onOpenSite)
-        TextButton(onClick = onRetry) {
-            Text(stringResource(R.string.browse_retry))
-        }
-    }
+    CloudimageErrorState(
+        title = stringResource(R.string.browse_error_title),
+        message = error.message(),
+        retryLabel = stringResource(R.string.browse_retry),
+        openSiteLabel = if (challengeUrl != null) stringResource(R.string.browse_error_open_site) else null,
+        onOpenSite = if (challengeUrl != null) ({ onOpenSite(challengeUrl) }) else null,
+        onRetry = onRetry,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -1199,14 +1186,24 @@ private fun ApiKeyPrompt(
     }
 }
 
-@Composable
-private fun BrowseError.message(): String =
-    when (this) {
-        BrowseError.HTTP -> stringResource(R.string.browse_error_http)
-        BrowseError.TIMEOUT -> stringResource(R.string.browse_error_timeout)
-        BrowseError.OFFLINE -> stringResource(R.string.browse_error_offline)
-        BrowseError.BAD_DATA -> stringResource(R.string.browse_error_bad_data)
-        BrowseError.SOURCE -> stringResource(R.string.browse_error_source)
-    }
+/**
+ * UI-audit R13: the card menu's share — a plain text link, the system's
+ * own chooser, no file to stage (the viewer's share keeps the
+ * full-resolution file pipeline; a grid card has nothing better than
+ * the URL it came from).
+ */
+private fun shareWallpaperLink(
+    context: android.content.Context,
+    wallpaper: Wallpaper,
+) {
+    val url = wallpaper.fullUrl.ifBlank { wallpaper.thumbUrl }
+    if (url.isBlank()) return
+    val intent =
+        Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, url)
+        }
+    context.startActivity(Intent.createChooser(intent, null))
+}
 
 private const val PREFETCH_BUFFER = 8

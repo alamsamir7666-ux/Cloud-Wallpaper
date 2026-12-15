@@ -25,6 +25,8 @@
     <string name="search_empty_message">No images matched this search. Try different words, or relax the size filter.</string>
 
     <string name="search_retry">Retry</string>
+    <!-- UI-audit R12: the shared error state's heading. -->
+    <string name="search_error_title">Search failed</string>
     <string name="search_error_rate_limited">The free search engine is busy right now. Wait a few seconds and try again.</string>
     <string name="search_error_network">Network error while searching. Check your connection and try again.</string>
     <string name="search_error_timeout">The search took too long. Try again.</string>

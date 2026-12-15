@@ -62,6 +62,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cloudimage.core.designsystem.CloudimageErrorState
+import com.cloudimage.core.designsystem.GridFooter
 import com.cloudimage.core.designsystem.WallpaperCard
 import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.core.search.ImageSearchError
@@ -134,7 +136,6 @@ fun SearchScreen(
                 state.error != null && state.results.isEmpty() ->
                     FullScreenError(
                         error = state.error!!,
-                        errorDetail = state.errorDetail,
                         onRetry = viewModel::onRetry,
                     )
 
@@ -349,10 +350,9 @@ private fun ResultsGrid(
 
         if (state.isLoadingMore || (state.error != null && state.results.isNotEmpty())) {
             item(span = StaggeredGridItemSpan.FullLine, key = "footer") {
-                GridFooter(
+                SearchGridFooter(
                     isLoadingMore = state.isLoadingMore,
                     error = state.error,
-                    errorDetail = state.errorDetail,
                     onRetry = onLoadMore,
                 )
             }
@@ -360,51 +360,30 @@ private fun ResultsGrid(
     }
 }
 
+/**
+ * UI-audit R12: the results grid's footer is the shared
+ * [GridFooter] in this module's
+ * words; the raw error detail is gone from the UI (F21). Search has no
+ * end-of-list line — its pages stop when results run out mid-query —
+ * so [endReached] is always false and that branch never renders.
+ */
 @Composable
-private fun GridFooter(
+private fun SearchGridFooter(
     isLoadingMore: Boolean,
     error: ImageSearchError?,
-    errorDetail: String?,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    when {
-        isLoadingMore ->
-            Box(modifier = modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(modifier = Modifier.size(28.dp))
-            }
-
-        error != null ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.weight(1f, fill = false),
-                ) {
-                    Text(
-                        text = error.message(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        textAlign = TextAlign.Center,
-                    )
-                    errorDetail?.let { detail ->
-                        Text(
-                            text = detail,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                        )
-                    }
-                }
-                TextButton(onClick = onRetry) {
-                    Text(stringResource(R.string.search_retry))
-                }
-            }
-    }
+    GridFooter(
+        endReached = false,
+        loadingMore = isLoadingMore,
+        error = error != null,
+        retryLabel = stringResource(R.string.search_retry),
+        endReachedText = "",
+        errorLabel = error?.message(),
+        onRetry = onRetry,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -434,41 +413,24 @@ private fun FullScreenLoading(modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * UI-audit R12: the shared [CloudimageErrorState]; the raw error detail
+ * is gone from the UI (F21) and the slow-search hint stays where it
+ * was (in the loading state below).
+ */
 @Composable
 private fun FullScreenError(
     error: ImageSearchError,
-    errorDetail: String?,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                imageVector = Icons.Rounded.Public,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(48.dp),
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = error.message(),
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center,
-            )
-            errorDetail?.let { detail ->
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            TextButton(onClick = onRetry) {
-                Text(stringResource(R.string.search_retry))
-            }
-        }
-    }
+    CloudimageErrorState(
+        title = stringResource(R.string.search_error_title),
+        message = error.message(),
+        retryLabel = stringResource(R.string.search_retry),
+        onRetry = onRetry,
+        modifier = modifier,
+    )
 }
 
 @Composable

@@ -30,7 +30,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,11 +56,11 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cloudimage.core.designsystem.CloudimageEmptyState
 import com.cloudimage.extensions.core.RepoError
 import com.cloudimage.extensions.core.StoredRepo
 import kotlinx.coroutines.flow.collectLatest
@@ -449,37 +448,17 @@ private fun StatLegend(
 
 @Composable
 private fun ReposEmptyState(onAddRepository: () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 48.dp),
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Extension,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(56.dp),
-        )
-        Text(
-            text = stringResource(R.string.extensions_repos_empty_title),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            text = stringResource(R.string.extensions_repos_empty_body),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        // UI-audit R03: the FAB offers the same tap, but an empty state
-        // that explains itself and stops is a dead end — the first
-        // repository stays one visible button away.
-        FilledTonalButton(onClick = onAddRepository) {
-            Text(stringResource(R.string.extensions_add_repo))
-        }
-    }
+    // UI-audit R12: the shared [CloudimageEmptyState]; R03's rule (an
+    // empty screen offers its next step — here, adding the first
+    // repository) is structural now.
+    CloudimageEmptyState(
+        icon = Icons.Rounded.Extension,
+        title = stringResource(R.string.extensions_repos_empty_title),
+        body = stringResource(R.string.extensions_repos_empty_body),
+        actionLabel = stringResource(R.string.extensions_add_repo),
+        onAction = onAddRepository,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable

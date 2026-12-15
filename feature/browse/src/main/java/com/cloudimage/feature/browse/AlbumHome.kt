@@ -1,15 +1,12 @@
 package com.cloudimage.feature.browse
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -19,7 +16,6 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
@@ -28,20 +24,20 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cloudimage.core.data.repository.SourceAlbum
 import com.cloudimage.core.designsystem.AlbumCard
+import com.cloudimage.core.designsystem.CloudimageLoadingPlaceholder
+import com.cloudimage.core.designsystem.GridFooter
 import com.cloudimage.core.designsystem.WallpaperCard
+import com.cloudimage.core.designsystem.WallpaperCardActions
 import com.cloudimage.core.model.Wallpaper
 
 /**
@@ -73,6 +69,11 @@ internal fun AlbumsHome(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onOpenSite: (String) -> Unit,
+    // UI-audit R13: the card badges' and menu's wiring.
+    favoriteKeys: Set<String>,
+    downloadedKeys: Set<String>,
+    onToggleFavorite: (Wallpaper) -> Unit,
+    onShareLink: (Wallpaper) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val stateHolder = rememberSaveableStateHolder()
@@ -234,7 +235,6 @@ private fun AlbumGrid(
                 item(span = { GridItemSpan(maxLineSpan) }, key = "error") {
                     AlbumGridFooter(
                         error = content.error,
-                        errorDetail = content.errorDetail,
                         challengeUrl = content.errorChallengeUrl,
                         onRetry = onRetry,
                         onOpenSite = onOpenSite,
@@ -293,9 +293,17 @@ private fun AlbumWallpaperGrid(
                     "${content.wallpapers[index].providerId}:${content.wallpapers[index].id}"
                 },
             ) { index ->
+                val wallpaper = content.wallpapers[index]
                 WallpaperCard(
-                    wallpaper = content.wallpapers[index],
+                    wallpaper = wallpaper,
                     onClick = { onWallpaperClick(content.wallpapers, index) },
+                    isFavorite = "${wallpaper.providerId}:${wallpaper.id}" in favoriteKeys,
+                    isDownloaded = "${wallpaper.providerId}:${wallpaper.id}" in downloadedKeys,
+                    cardActions =
+                        WallpaperCardActions(
+                            onToggleFavorite = { onToggleFavorite(wallpaper) },
+                            onShare = { onShareLink(wallpaper) },
+                        ),
                 )
             }
 
@@ -303,7 +311,6 @@ private fun AlbumWallpaperGrid(
                 item(span = StaggeredGridItemSpan.FullLine, key = "error") {
                     AlbumGridFooter(
                         error = content.error,
-                        errorDetail = content.errorDetail,
                         challengeUrl = content.errorChallengeUrl,
                         onRetry = onRetry,
                         onOpenSite = onOpenSite,
@@ -332,79 +339,44 @@ private fun AlbumWallpaperGrid(
     }
 }
 
-/** The retry row under a failed album load. */
+/**
+ * UI-audit R12: the album grid's footer is the shared [GridFooter]
+ * wearing this module's words; the raw error detail is gone from the
+ * UI (F21) and the challenge URL keeps its exit.
+ */
 @Composable
 private fun AlbumGridFooter(
     error: BrowseError,
-    errorDetail: String?,
     challengeUrl: String?,
     onRetry: () -> Unit,
     onOpenSite: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier.fillMaxWidth().padding(16.dp),
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = error.message(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center,
-            )
-            errorDetail?.let { detail ->
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-                )
-            }
-            OpenSiteAction(challengeUrl = challengeUrl, onOpenSite = onOpenSite)
-            TextButton(onClick = onRetry) {
-                Text(stringResource(R.string.browse_retry))
-            }
-        }
-    }
+    GridFooter(
+        endReached = false,
+        loadingMore = false,
+        error = true,
+        retryLabel = stringResource(R.string.browse_retry),
+        endReachedText = "",
+        errorLabel = error.message(),
+        openSiteLabel = if (challengeUrl != null) stringResource(R.string.browse_error_open_site) else null,
+        onOpenSite = if (challengeUrl != null) ({ onOpenSite(challengeUrl) }) else null,
+        onRetry = onRetry,
+        modifier = modifier,
+    )
 }
 
 /** Skeleton album cover shown while the shelf's first load is in flight. */
 @Composable
 private fun AlbumCardPlaceholder(modifier: Modifier = Modifier) {
-    Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 10f)
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-    )
+    CloudimageLoadingPlaceholder(tall = false, modifier = modifier)
 }
 
-/** Skeleton wallpaper card — same geometry the sectioned home uses. */
+/** Skeleton wallpaper card — the shared animated one. */
 @Composable
 private fun WallpaperCardPlaceholder(tall: Boolean) {
-    Box(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(if (tall) 240.dp else 180.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-    )
+    CloudimageLoadingPlaceholder(tall = tall)
 }
-
-@Composable
-private fun BrowseError.message(): String =
-    when (this) {
-        BrowseError.HTTP -> stringResource(R.string.browse_error_http)
-        BrowseError.TIMEOUT -> stringResource(R.string.browse_error_timeout)
-        BrowseError.OFFLINE -> stringResource(R.string.browse_error_offline)
-        BrowseError.BAD_DATA -> stringResource(R.string.browse_error_bad_data)
-        BrowseError.SOURCE -> stringResource(R.string.browse_error_source)
-    }
 
 private const val ALBUM_GRID_COLUMNS = 2
 private const val ALBUM_PLACEHOLDER_COUNT = 8

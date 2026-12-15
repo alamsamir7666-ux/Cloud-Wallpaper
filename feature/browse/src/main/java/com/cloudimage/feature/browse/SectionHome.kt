@@ -1,13 +1,11 @@
 package com.cloudimage.feature.browse
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridScope
@@ -18,11 +16,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -32,11 +27,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.cloudimage.core.designsystem.CloudimageLoadingPlaceholder
+import com.cloudimage.core.designsystem.GridFooter
 import com.cloudimage.core.designsystem.PillTabRow
 import com.cloudimage.core.designsystem.WallpaperCard
 import com.cloudimage.core.model.Wallpaper
@@ -69,6 +65,11 @@ internal fun SectionsHome(
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
     onLoadMoreSection: (String) -> Unit,
     onOpenSite: (String) -> Unit,
+    // UI-audit R13: the card badges' and menu's wiring.
+    favoriteKeys: Set<String>,
+    downloadedKeys: Set<String>,
+    onToggleFavorite: (Wallpaper) -> Unit,
+    onShareLink: (Wallpaper) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (tabs.isEmpty()) return
@@ -122,6 +123,10 @@ internal fun SectionsHome(
                     isCurrentPage = isCurrentPage,
                     activeGridState = activeGridState,
                     onWallpaperClick = onWallpaperClick,
+                    favoriteKeys = favoriteKeys,
+                    downloadedKeys = downloadedKeys,
+                    onToggleFavorite = onToggleFavorite,
+                    onShareLink = onShareLink,
                 )
             } else {
                 val section = sections.firstOrNull { it.key == tab.key } ?: return@HorizontalPager
@@ -132,6 +137,10 @@ internal fun SectionsHome(
                     onWallpaperClick = onWallpaperClick,
                     onLoadMore = { onLoadMoreSection(section.key) },
                     onOpenSite = onOpenSite,
+                    favoriteKeys = favoriteKeys,
+                    downloadedKeys = downloadedKeys,
+                    onToggleFavorite = onToggleFavorite,
+                    onShareLink = onShareLink,
                 )
             }
         }
@@ -149,6 +158,10 @@ private fun RecentlyAppliedGrid(
     isCurrentPage: Boolean,
     activeGridState: MutableState<LazyStaggeredGridState?>,
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
+    favoriteKeys: Set<String>,
+    downloadedKeys: Set<String>,
+    onToggleFavorite: (Wallpaper) -> Unit,
+    onShareLink: (Wallpaper) -> Unit,
 ) {
     val gridState = rememberSaveable(saver = LazyStaggeredGridState.Saver) { LazyStaggeredGridState() }
     LaunchedEffect(isCurrentPage) {
@@ -159,7 +172,14 @@ private fun RecentlyAppliedGrid(
         state = gridState,
         modifier = Modifier.testTag("browse:recently-applied"),
     ) {
-        wallpaperItems(wallpapers, onWallpaperClick)
+        wallpaperItems(
+            wallpapers = wallpapers,
+            onWallpaperClick = onWallpaperClick,
+            favoriteKeys = favoriteKeys,
+            downloadedKeys = downloadedKeys,
+            onToggleFavorite = onToggleFavorite,
+            onShareLink = onShareLink,
+        )
     }
 }
 
@@ -176,6 +196,10 @@ private fun SectionTabGrid(
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
     onLoadMore: () -> Unit,
     onOpenSite: (String) -> Unit,
+    favoriteKeys: Set<String>,
+    downloadedKeys: Set<String>,
+    onToggleFavorite: (Wallpaper) -> Unit,
+    onShareLink: (Wallpaper) -> Unit,
 ) {
     val gridState = rememberSaveable(saver = LazyStaggeredGridState.Saver) { LazyStaggeredGridState() }
     LaunchedEffect(isCurrentPage) {
@@ -209,17 +233,38 @@ private fun SectionTabGrid(
                 GridCardPlaceholder(tall = index % 3 == 0)
             }
         } else {
-            wallpaperItems(section.wallpapers, onWallpaperClick)
+            wallpaperItems(
+                wallpapers = section.wallpapers,
+                onWallpaperClick = onWallpaperClick,
+                favoriteKeys = favoriteKeys,
+                downloadedKeys = downloadedKeys,
+                onToggleFavorite = onToggleFavorite,
+                onShareLink = onShareLink,
+            )
 
             if (section.isLoadingMore || (section.error != null && !section.endReached)) {
                 item(span = StaggeredGridItemSpan.FullLine, key = "footer") {
                     SectionGridFooter(
+                        endReached = section.endReached,
                         isLoadingMore = section.isLoadingMore,
                         error = section.error,
-                        errorDetail = section.errorDetail,
                         challengeUrl = section.errorChallengeUrl,
                         onRetry = onLoadMore,
                         onOpenSite = onOpenSite,
+                    )
+                }
+            }
+
+            // UI-audit R12: the closing line — a grid never simply stops
+            // (F22: browse_end_reached was declared and never used).
+            if (section.endReached && section.wallpapers.isNotEmpty()) {
+                item(span = StaggeredGridItemSpan.FullLine, key = "end-line") {
+                    Text(
+                        text = stringResource(R.string.browse_end_reached),
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                     )
                 }
             }
@@ -267,90 +312,68 @@ private fun HomeStaggeredGrid(
 private fun LazyStaggeredGridScope.wallpaperItems(
     wallpapers: List<Wallpaper>,
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
+    // UI-audit R13: the badges and the long-press menu ride the grid's
+    // cells; keys come from the screen's two state sets.
+    favoriteKeys: Set<String>,
+    downloadedKeys: Set<String>,
+    onToggleFavorite: (Wallpaper) -> Unit,
+    onShareLink: (Wallpaper) -> Unit,
 ) {
     items(
         count = wallpapers.size,
         key = { index -> "${wallpapers[index].providerId}:${wallpapers[index].id}" },
     ) { index ->
+        val wallpaper = wallpapers[index]
         WallpaperCard(
-            wallpaper = wallpapers[index],
+            wallpaper = wallpaper,
             onClick = { onWallpaperClick(wallpapers, index) },
+            isFavorite = "${wallpaper.providerId}:${wallpaper.id}" in favoriteKeys,
+            isDownloaded = "${wallpaper.providerId}:${wallpaper.id}" in downloadedKeys,
+            cardActions =
+                WallpaperCardActions(
+                    onToggleFavorite = { onToggleFavorite(wallpaper) },
+                    onShare = { onShareLink(wallpaper) },
+                ),
         )
     }
 }
 
-/** Skeleton card shown while a tab's first page loads. */
+/** Skeleton cell while a tab's first page loads — the shared animated one. */
 @Composable
 private fun GridCardPlaceholder(tall: Boolean) {
-    Box(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(if (tall) 240.dp else 180.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-    )
+    CloudimageLoadingPlaceholder(tall = tall)
 }
 
+/**
+ * UI-audit R12: the section footer is now the shared [GridFooter] —
+ * one place for the spinner, the retry and the closing line — wearing
+ * this module's words. The raw error detail is gone from the UI (F21:
+ * the mapped sentence is what tells a user what to do); the challenge
+ * URL keeps its exit.
+ */
 @Composable
 private fun SectionGridFooter(
+    endReached: Boolean,
     isLoadingMore: Boolean,
     error: BrowseError?,
-    errorDetail: String?,
     challengeUrl: String?,
     onRetry: () -> Unit,
     onOpenSite: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    when {
-        isLoadingMore ->
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = modifier.fillMaxWidth().padding(16.dp),
-            ) {
-                CircularProgressIndicator(modifier = Modifier.size(28.dp))
-            }
-
-        error != null ->
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = modifier.fillMaxWidth().padding(16.dp),
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = error.message(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    errorDetail?.let { detail ->
-                        Text(
-                            text = detail,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-                        )
-                    }
-                    OpenSiteAction(challengeUrl = challengeUrl, onOpenSite = onOpenSite)
-                    TextButton(onClick = onRetry) {
-                        Text(stringResource(R.string.browse_retry))
-                    }
-                }
-            }
-
-        else -> Unit
-    }
+    GridFooter(
+        endReached = endReached,
+        loadingMore = isLoadingMore,
+        error = error != null,
+        retryLabel = stringResource(R.string.browse_retry),
+        endReachedText = stringResource(R.string.browse_end_reached),
+        errorLabel = error?.message(),
+        openSiteLabel = if (challengeUrl != null) stringResource(R.string.browse_error_open_site) else null,
+        onOpenSite = if (challengeUrl != null) ({ onOpenSite(challengeUrl) }) else null,
+        onRetry = onRetry,
+        modifier = modifier,
+    )
 }
-
-@Composable
-private fun BrowseError.message(): String =
-    when (this) {
-        BrowseError.HTTP -> stringResource(R.string.browse_error_http)
-        BrowseError.TIMEOUT -> stringResource(R.string.browse_error_timeout)
-        BrowseError.OFFLINE -> stringResource(R.string.browse_error_offline)
-        BrowseError.BAD_DATA -> stringResource(R.string.browse_error_bad_data)
-        BrowseError.SOURCE -> stringResource(R.string.browse_error_source)
-    }
 
 private const val GRID_PREFETCH_BUFFER = 8
 private const val PLACEHOLDER_COUNT = 8

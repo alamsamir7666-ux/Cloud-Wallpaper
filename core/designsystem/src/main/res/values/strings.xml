@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="wallpaper_card">Wallpaper %1$s</string>
+    <!-- UI-audit R13: the card describes itself the way a person would —
+         title, source and state — never by its database id. -->
+    <string name="wallpaper_card_titled">Wallpaper %1$s</string>
+    <string name="wallpaper_card_untitled">Wallpaper</string>
+    <string name="wallpaper_card_from_source">, from %1$s</string>
+    <string name="wallpaper_card_in_favorites">, in favorites</string>
+    <string name="wallpaper_card_downloaded">, downloaded</string>
+    <string name="wallpaper_card_add_favorite">Add to favorites</string>
+    <string name="wallpaper_card_remove_favorite">Remove from favorites</string>
+    <string name="wallpaper_card_download">Download</string>
+    <string name="wallpaper_card_share">Share</string>
+    <string name="wallpaper_card_thumbnail_retry">Tap to retry</string>
     <string name="album_card">Album %1$s</string>
     <plurals name="album_wallpaper_count">
         <item quantity="one">%1$d wallpaper</item>
