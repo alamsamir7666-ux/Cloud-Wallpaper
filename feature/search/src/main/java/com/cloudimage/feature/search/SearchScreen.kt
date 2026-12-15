@@ -81,6 +81,9 @@ import kotlinx.coroutines.delay
 @Composable
 fun SearchScreen(
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
+    // UI-audit R08: a tag tapped in the viewer's info sheet lands here
+    // as an already-committed search.
+    initialQuery: String? = null,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
@@ -88,6 +91,13 @@ fun SearchScreen(
     val focusManager = LocalFocusManager.current
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     val gridState = rememberLazyStaggeredGridState()
+
+    // A deep-linked query (info-sheet tag) runs the moment the screen
+    // composes, once — arriving with results beats arriving with a
+    // filled field the user still has to submit.
+    LaunchedEffect(initialQuery) {
+        if (!initialQuery.isNullOrBlank()) viewModel.onSuggestionSelected(initialQuery)
+    }
 
     Box(
         modifier =

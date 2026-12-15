@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -143,7 +144,9 @@ fun OnboardingScreen(
         Spacer(modifier = Modifier.height(24.dp))
         Button(
             onClick = { onDone(sfwOnly) },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            // UI-audit R05: minimum height, so the first-run CTA never
+            // clips its label at a large font scale.
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) {
             Text(stringResource(R.string.onboarding_get_started))
         }

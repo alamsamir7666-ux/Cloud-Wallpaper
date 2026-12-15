@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.cloudimage.core.model.RotationSettings
 import com.cloudimage.core.model.RotationTarget
+import com.cloudimage.core.model.ThemeMode
 import com.cloudimage.core.model.UserPreferences
 import dagger.Module
 import dagger.Provides
@@ -54,6 +55,16 @@ private object PreferencesKeys {
     // Per-extension enable/disable (v1.0.9 Part 3). An id in the set is
     // disabled — everything else (including never-seen ids) is enabled.
     val DISABLED_SOURCES = stringSetPreferencesKey("disabled_source_ids")
+
+    // UI-audit R09: the apply target the user last picked in the viewer
+    // ("HOME" / "LOCK" / "BOTH"), so the main button can apply there
+    // directly next time. Stored by name; unknown values read as null.
+    val LAST_APPLY_TARGET = stringPreferencesKey("last_apply_target")
+
+    // UI-audit R11: the Appearance section's theme mode — "SYSTEM",
+    // "LIGHT", "DARK" or "AMOLED", stored by name like the rotation
+    // target. Unknown values read as SYSTEM.
+    val THEME_MODE = stringPreferencesKey("theme_mode")
 }
 
 /** How many past searches survive; the newest replace the oldest. */
@@ -120,6 +131,10 @@ class UserPreferencesRepository
                         onboardingCompleted = prefs[PreferencesKeys.ONBOARDING_COMPLETED] ?: false,
                         rotation = prefs.toRotationSettings(),
                         browseSourceId = prefs[PreferencesKeys.BROWSE_SOURCE_ID].orEmpty(),
+                        themeMode =
+                            prefs[PreferencesKeys.THEME_MODE]
+                                ?.let { stored -> runCatching { ThemeMode.valueOf(stored) }.getOrNull() }
+                                ?: ThemeMode.SYSTEM,
                     )
                 }
 
@@ -129,6 +144,11 @@ class UserPreferencesRepository
 
         suspend fun setDynamicColorsEnabled(enabled: Boolean) {
             dataStore.edit { it[PreferencesKeys.DYNAMIC_COLORS] = enabled }
+        }
+
+        /** UI-audit R11: the Appearance section's theme-mode choice. */
+        suspend fun setThemeMode(mode: ThemeMode) {
+            dataStore.edit { it[PreferencesKeys.THEME_MODE] = mode.name }
         }
 
         suspend fun setGridColumns(columns: Int) {
@@ -267,6 +287,29 @@ class UserPreferencesRepository
 
         suspend fun setLastRotationKey(key: String) {
             dataStore.edit { it[PreferencesKeys.LAST_ROTATION_KEY] = key }
+        }
+
+        // ---- Apply-target memory (UI-audit R09) ----
+
+        /**
+         * The target the user last picked in the viewer's apply sheet:
+         * "HOME", "LOCK" or "BOTH". Null until the first pick — the main
+         * button opens the sheet then, and applies directly afterwards.
+         * The name is stored as a plain string so this module keeps no
+         * dependency on the data layer's enum; the caller maps it back.
+         */
+        val lastApplyTarget: Flow<String?> =
+            dataStore.data
+                .catch { exception ->
+                    if (exception is IOException) {
+                        emit(emptyPreferences())
+                    } else {
+                        throw exception
+                    }
+                }.map { it[PreferencesKeys.LAST_APPLY_TARGET] }
+
+        suspend fun setLastApplyTarget(targetName: String) {
+            dataStore.edit { it[PreferencesKeys.LAST_APPLY_TARGET] = targetName }
         }
 
         // ---- Muzei source (v1.0.4) ----

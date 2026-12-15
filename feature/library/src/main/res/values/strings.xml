@@ -20,4 +20,7 @@
     <string name="library_action_viewed">Viewed</string>
     <string name="library_action_applied">Applied</string>
     <string name="library_action_downloaded">Downloaded</string>
+
+    <!-- UI-audit R03: the empty tabs' way out — one tap back to content. -->
+    <string name="library_empty_browse_action">Browse wallpapers</string>
 </resources>

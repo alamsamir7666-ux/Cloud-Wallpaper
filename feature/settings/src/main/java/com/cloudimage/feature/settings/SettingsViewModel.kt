@@ -16,6 +16,7 @@ import com.cloudimage.core.datastore.UserPreferencesRepository
 import com.cloudimage.core.model.AppUpdate
 import com.cloudimage.core.model.RotationSettings
 import com.cloudimage.core.model.RotationTarget
+import com.cloudimage.core.model.ThemeMode
 import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.core.network.NetworkError
 import com.cloudimage.core.network.NetworkResult
@@ -52,6 +53,8 @@ data class SettingsUiState(
     val sfwOnly: Boolean = true,
     val dynamicColorsEnabled: Boolean = true,
     val gridColumns: Int = 2,
+    /** UI-audit R11: the Appearance section's theme-mode choice. */
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val favoriteCount: Int = 0,
     val historyCount: Int = 0,
     val versionName: String = "",
@@ -152,6 +155,7 @@ class SettingsViewModel
                     sfwOnly = preferences.sfwOnly,
                     dynamicColorsEnabled = preferences.dynamicColorsEnabled,
                     gridColumns = preferences.gridColumns,
+                    themeMode = preferences.themeMode,
                     favoriteCount = favorites.size,
                     historyCount = history.size,
                     versionName = versionName.value,
@@ -172,6 +176,11 @@ class SettingsViewModel
 
         fun setGridColumns(columns: Int) {
             viewModelScope.launch { userPreferencesRepository.setGridColumns(columns) }
+        }
+
+        /** UI-audit R11: the theme-mode choice, persisted by name. */
+        fun setThemeMode(mode: ThemeMode) {
+            viewModelScope.launch { userPreferencesRepository.setThemeMode(mode) }
         }
 
         // ---- Wallpaper auto-rotation (v1.0.3) ----
@@ -216,20 +225,33 @@ class SettingsViewModel
             }
         }
 
+        /** When the last update check answered; null = never. */
+        private var lastUpdateCheckAt: Long? = null
+
         /**
          * Reads the latest GitHub release and compares it with the running
          * build. Re-checks are ignored while one is in flight (or while a
-         * download is running) so double-taps stay harmless.
+         * download is running) so double-taps stay harmless, and a result
+         * from the last [UPDATE_CACHE_MS] is reused instead of re-asking
+         * the release API on every visit to the tab (UI-audit R06).
          */
         fun checkForUpdate() {
             val current = _state.value.update
             if (current is UpdateState.Checking || current is UpdateState.Downloading) return
+            val lastAnswer = lastUpdateCheckAt
+            if (current is UpdateState.Available || current is UpdateState.UpToDate) {
+                val answeredWithin =
+                    lastAnswer != null &&
+                        System.currentTimeMillis() - lastAnswer < UPDATE_CACHE_MS
+                if (answeredWithin) return
+            }
             viewModelScope.launch {
                 _state.update { it.copy(update = UpdateState.Checking) }
                 when (val result = appUpdateRepository.latest()) {
                     is NetworkResult.Success -> {
                         val update = result.value
                         val isNewer = isVersionNewer(remote = update.versionName, current = _state.value.versionName)
+                        lastUpdateCheckAt = System.currentTimeMillis()
                         _state.update {
                             it.copy(update = if (isNewer) UpdateState.Available(update) else UpdateState.UpToDate)
                         }
@@ -272,6 +294,9 @@ class SettingsViewModel
         private companion object {
             /** Enough for the info row; the library screen shows the real feed. */
             const val HISTORY_COUNT_CAP = 500
+
+            /** UI-audit R06: a fresh update answer is reused for this long. */
+            const val UPDATE_CACHE_MS = 5 * 60 * 1000L
         }
     }
 

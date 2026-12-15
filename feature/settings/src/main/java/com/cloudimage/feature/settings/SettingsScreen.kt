@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
@@ -50,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -61,6 +64,7 @@ import com.cloudimage.core.designsystem.CompactSwitch
 import com.cloudimage.core.model.AppUpdate
 import com.cloudimage.core.model.RotationSettings
 import com.cloudimage.core.model.RotationTarget
+import com.cloudimage.core.model.ThemeMode
 
 /** Where the "Source code" row points; also used by onboarding-free deep links. */
 private const val SOURCE_URL = "https://github.com/alamsamir7666-ux/Cloud-Wallpaper"
@@ -78,6 +82,9 @@ private val GRID_COLUMN_CHOICES = listOf(1, 2, 3, 4)
 @Composable
 fun SettingsScreen(
     onOpenUrl: (String) -> Unit,
+    // UI-audit R06: the data rows open the Library tab they count.
+    onOpenFavorites: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -125,6 +132,7 @@ fun SettingsScreen(
             )
         }
         item { GridColumnsRow(selected = state.gridColumns, onSelect = viewModel::setGridColumns) }
+        item { ThemeModeRow(selected = state.themeMode, onSelect = viewModel::setThemeMode) }
 
         item { SectionHeader(R.string.settings_section_rotation) }
         item {
@@ -171,6 +179,9 @@ fun SettingsScreen(
                 icon = Icons.Rounded.Favorite,
                 titleRes = R.string.settings_favorites_title,
                 value = stringResource(R.string.settings_favorites_value, state.favoriteCount),
+                // UI-audit R06: the counts were numbers that promised
+                // nothing — now the row opens the tab it counts.
+                onOpen = onOpenFavorites,
             )
         }
         item {
@@ -178,6 +189,7 @@ fun SettingsScreen(
                 icon = Icons.Rounded.HistoryEdu,
                 titleRes = R.string.settings_history_title,
                 value = stringResource(R.string.settings_history_value, state.historyCount),
+                onOpen = onOpenHistory,
             )
         }
 
@@ -201,7 +213,7 @@ fun SettingsScreen(
         }
         item {
             ValueRow(
-                icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                icon = Icons.Rounded.Description,
                 titleRes = R.string.settings_licenses_title,
                 value = stringResource(R.string.settings_licenses_value),
             )
@@ -222,8 +234,9 @@ private fun UpdateCard(
     viewModel: SettingsViewModel,
     modifier: Modifier = Modifier,
 ) {
-    // Auto-check when the section first appears; re-checking on every
-    // visit is fine — settings opens are rare and user-driven.
+    // Auto-check when the section first appears; the result is cached for
+    // UPDATE_CACHE_MS so a tab bar's casual back-and-forth does not
+    // re-ask the release API on every visit (UI-audit R06).
     LaunchedEffect(Unit) { viewModel.checkForUpdate() }
 
     Surface(
@@ -341,7 +354,10 @@ private fun AvailableUpdate(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(onClick = onDownload, modifier = Modifier.fillMaxWidth().height(44.dp)) {
+        // UI-audit R05: a minimum, not a fixed height — at 2x font
+        // scale the label grows and the button grows with it instead of
+        // clipping.
+        Button(onClick = onDownload, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
             Text(stringResource(R.string.settings_update_download))
         }
     }
@@ -447,13 +463,18 @@ private fun GridColumnsRow(
         ) {
             GRID_COLUMN_CHOICES.forEach { columns ->
                 val label = columns.toString()
+                // UI-audit R05: the description becomes a plural
+                // resource, so a translated screen reads correctly to
+                // TalkBack and no English word is baked into code.
+                val description =
+                    pluralStringResource(R.plurals.settings_grid_columns_cd, columns, columns)
                 FilterChip(
                     selected = columns == selected,
                     onClick = { onSelect(columns) },
                     label = { Text(label) },
                     modifier =
                         Modifier.semantics {
-                            contentDescription = "$columns columns"
+                            contentDescription = description
                         },
                 )
             }
@@ -461,18 +482,70 @@ private fun GridColumnsRow(
     }
 }
 
+/**
+ * UI-audit R11: the theme-mode choice the Appearance section lacked —
+ * System, Light, Dark or AMOLED as single-select chips, the same shape as
+ * the grid-columns row above it. AMOLED keeps its black even when dynamic
+ * color is on; the other modes follow the dynamic palette when available.
+ */
+@Composable
+private fun ThemeModeRow(
+    selected: ThemeMode,
+    onSelect: (ThemeMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.settings_theme_title),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 10.dp),
+        ) {
+            ThemeMode.entries.forEach { mode ->
+                FilterChip(
+                    selected = mode == selected,
+                    onClick = { onSelect(mode) },
+                    label = { Text(mode.label()) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeMode.label(): String =
+    stringResource(
+        when (this) {
+            ThemeMode.SYSTEM -> R.string.settings_theme_system
+            ThemeMode.LIGHT -> R.string.settings_theme_light
+            ThemeMode.DARK -> R.string.settings_theme_dark
+            ThemeMode.AMOLED -> R.string.settings_theme_amoled
+        },
+    )
+
 @Composable
 private fun ValueRow(
     icon: ImageVector,
     titleRes: Int,
     value: String,
     modifier: Modifier = Modifier,
+    // UI-audit R06: a value row may now open what it counts; without a
+    // callback it stays a plain read-only row.
+    onOpen: (() -> Unit)? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             modifier
                 .fillMaxWidth()
+                .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier)
                 .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
         RowIcon(icon = icon)
@@ -634,7 +707,9 @@ private fun RotateNowRow(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
+                    // UI-audit R05: minimum height, so a large font
+                    // scale cannot clip the running/inline-feedback row.
+                    .heightIn(min = 44.dp)
                     .testTag("settings:rotation_now"),
         ) {
             if (state.rotateNow is RotateNowState.Running) {

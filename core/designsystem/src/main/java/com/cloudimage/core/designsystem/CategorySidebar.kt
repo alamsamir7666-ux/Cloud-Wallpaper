@@ -212,6 +212,11 @@ private fun CategorySidebarItem(
  * hugging the right edge, vertically centered — tap opens the sidebar.
  * Stays visible (and faint) even while the panel is open, so the edge
  * keeps its affordance; the caller hides it if it prefers otherwise.
+ *
+ * UI-audit R02: the painted pill stays 36dp wide, but the touch zone
+ * widens to the 48dp minimum — an invisible strip left of the painted
+ * tab carries the extra width, so the visual stays dainty and the
+ * control stops being the app's narrowest target (36dp before).
  */
 @Composable
 fun CategorySidebarHandle(
@@ -223,18 +228,28 @@ fun CategorySidebarHandle(
         contentAlignment = Alignment.Center,
         modifier =
             modifier
-                .size(width = 36.dp, height = 72.dp)
-                .background(
-                    Color.Black.copy(alpha = 0.55f),
-                    RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp),
-                ).clickable(onClick = onClick)
+                .size(width = 48.dp, height = 72.dp)
+                .clickable(onClick = onClick)
                 .semantics { contentDescription = description },
     ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-            contentDescription = null,
-            tint = Color.White,
-        )
+        // The painted tab hugs the right edge; the wider hit box only
+        // grows leftward into the screen, never off it.
+        Box(
+            contentAlignment = Alignment.CenterEnd,
+            modifier =
+                Modifier
+                    .size(width = 36.dp, height = 72.dp)
+                    .background(
+                        Color.Black.copy(alpha = 0.55f),
+                        RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp),
+                    ),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                contentDescription = null,
+                tint = Color.White,
+            )
+        }
     }
 }
 

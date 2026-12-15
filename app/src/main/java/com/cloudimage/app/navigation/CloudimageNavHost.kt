@@ -23,7 +23,10 @@ import com.cloudimage.feature.extensions.ExtensionsDestination
 import com.cloudimage.feature.extensions.ExtensionsScreen
 import com.cloudimage.feature.extensions.InstalledExtensionsScreen
 import com.cloudimage.feature.extensions.RepoDetailScreen
+import com.cloudimage.feature.library.LibraryDestination
 import com.cloudimage.feature.library.LibraryScreen
+import com.cloudimage.feature.library.LibraryTab
+import com.cloudimage.feature.search.SearchDestination
 import com.cloudimage.feature.search.SearchScreen
 import com.cloudimage.feature.settings.SettingsScreen
 
@@ -83,6 +86,39 @@ fun CloudimageNavHost(
                 onWallpaperClick = { wallpapers: List<Wallpaper>, index: Int ->
                     openWallpaper(wallpapers, index)
                 },
+                // UI-audit R03: an empty library hands the user back to
+                // the feed — the start destination, so the stack unwinds
+                // to it instead of stacking a second copy.
+                onBrowseWallpapers = {
+                    navController.navigate(TopLevelDestination.BROWSE.route) {
+                        popUpTo(TopLevelDestination.BROWSE.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        // UI-audit R06: Settings' data rows open the Library tab they
+        // count. A separate route from the top-level entry so the tab
+        // argument never collides with the tab bar's own navigation.
+        composable(
+            route = "${LibraryDestination.route}?tab={tab}",
+            arguments =
+                listOf(
+                    navArgument("tab") {
+                        type = NavType.StringType
+                        defaultValue = LibraryTab.FAVORITES.name
+                    },
+                ),
+        ) { entry ->
+            val tab =
+                entry.arguments?.getString("tab")
+                    ?.let { stored -> runCatching { LibraryTab.valueOf(stored) }.getOrNull() }
+                    ?: LibraryTab.FAVORITES
+            LibraryScreen(
+                onWallpaperClick = { wallpapers: List<Wallpaper>, index: Int ->
+                    openWallpaper(wallpapers, index)
+                },
+                initialTab = tab,
             )
         }
         composable(TopLevelDestination.SEARCH.route) {
@@ -90,6 +126,25 @@ fun CloudimageNavHost(
                 onWallpaperClick = { wallpapers: List<Wallpaper>, index: Int ->
                     openWallpaper(wallpapers, index)
                 },
+            )
+        }
+        // UI-audit R08: a tag tapped in the viewer's info sheet lands
+        // here as an already-committed search.
+        composable(
+            route = "${SearchDestination.route}?query={query}",
+            arguments =
+                listOf(
+                    navArgument("query") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                ),
+        ) { entry ->
+            SearchScreen(
+                onWallpaperClick = { wallpapers: List<Wallpaper>, index: Int ->
+                    openWallpaper(wallpapers, index)
+                },
+                initialQuery = entry.arguments?.getString("query").orEmpty(),
             )
         }
         composable(TopLevelDestination.EXTENSIONS.route) {
@@ -159,6 +214,14 @@ fun CloudimageNavHost(
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                     }
                 },
+                // UI-audit R06: the Favorites and History rows open the
+                // Library tab they count.
+                onOpenFavorites = {
+                    navController.navigate("${LibraryDestination.route}?tab=FAVORITES")
+                },
+                onOpenHistory = {
+                    navController.navigate("${LibraryDestination.route}?tab=HISTORY")
+                },
             )
         }
         composable(
@@ -172,6 +235,11 @@ fun CloudimageNavHost(
                 onBack = { navController.popBackStack() },
                 onOpenWallpaper = { wallpapers: List<Wallpaper>, index: Int ->
                     openWallpaper(wallpapers, index)
+                },
+                // UI-audit R08: a tag tapped in the info sheet runs as a
+                // committed search on the Search tab.
+                onSearchTag = { tag ->
+                    navController.navigate("${SearchDestination.route}?query=${Uri.encode(tag)}")
                 },
             )
         }

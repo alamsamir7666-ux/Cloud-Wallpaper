@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.HistoryEdu
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,7 +65,8 @@ import com.cloudimage.core.model.HistoryEntry
 import com.cloudimage.core.model.Wallpaper
 
 /** The three pages of the library. */
-private enum class LibraryTab {
+/** The library's three tabs; public so :app routes can name one (UI-audit R06). */
+enum class LibraryTab {
     FAVORITES,
     HISTORY,
     DOWNLOADS,
@@ -88,11 +90,15 @@ private enum class LibraryTab {
 @Composable
 fun LibraryScreen(
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
+    // UI-audit R03: an empty library walks the user back to the feed.
+    onBrowseWallpapers: () -> Unit = {},
+    // UI-audit R06: Settings' data rows land on the tab they count.
+    initialTab: LibraryTab = LibraryTab.FAVORITES,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var selectedTab by rememberSaveable { mutableIntStateOf(LibraryTab.FAVORITES.ordinal) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialTab.ordinal) }
     var showClearDialog by remember { mutableStateOf(false) }
     val tab = LibraryTab.entries[selectedTab]
     val pagerState = rememberPagerState(initialPage = selectedTab, pageCount = { LibraryTab.entries.size })
@@ -171,6 +177,8 @@ fun LibraryScreen(
                             icon = Icons.Rounded.Favorite,
                             titleRes = R.string.library_empty_favorites_title,
                             bodyRes = R.string.library_empty_favorites_body,
+                            actionLabelRes = R.string.library_empty_browse_action,
+                            onAction = onBrowseWallpapers,
                         )
                     }
 
@@ -182,6 +190,8 @@ fun LibraryScreen(
                             icon = Icons.Rounded.HistoryEdu,
                             titleRes = R.string.library_empty_history_title,
                             bodyRes = R.string.library_empty_history_body,
+                            actionLabelRes = R.string.library_empty_browse_action,
+                            onAction = onBrowseWallpapers,
                         )
                     }
 
@@ -197,6 +207,8 @@ fun LibraryScreen(
                             icon = Icons.Rounded.Download,
                             titleRes = R.string.library_empty_downloads_title,
                             bodyRes = R.string.library_empty_downloads_body,
+                            actionLabelRes = R.string.library_empty_browse_action,
+                            onAction = onBrowseWallpapers,
                         )
                     }
             }
@@ -457,6 +469,10 @@ private fun LibraryEmpty(
     titleRes: Int,
     bodyRes: Int,
     modifier: Modifier = Modifier,
+    // UI-audit R03: an empty tab offers its natural next step instead of
+    // explaining itself and stopping.
+    actionLabelRes: Int? = null,
+    onAction: (() -> Unit)? = null,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -479,5 +495,10 @@ private fun LibraryEmpty(
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (actionLabelRes != null && onAction != null) {
+            FilledTonalButton(onClick = onAction) {
+                Text(stringResource(actionLabelRes))
+            }
+        }
     }
 }

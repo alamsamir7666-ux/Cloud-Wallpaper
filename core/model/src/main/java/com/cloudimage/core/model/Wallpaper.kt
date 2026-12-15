@@ -104,4 +104,6 @@ data class UserPreferences(
      * source is no longer installed.
      */
     val browseSourceId: String = "",
+    /** UI-audit R11: System, Light, Dark or AMOLED. */
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
 )

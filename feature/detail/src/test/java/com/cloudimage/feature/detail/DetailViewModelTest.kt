@@ -1,5 +1,6 @@
 package com.cloudimage.feature.detail
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.cloudimage.core.data.repository.ApplyError
@@ -22,6 +23,7 @@ import com.cloudimage.core.network.NetworkResult
 import com.cloudimage.core.search.GLOBAL_SEARCH_PROVIDER_ID
 import com.cloudimage.core.search.SearchBackendConfig
 import com.cloudimage.core.search.SearchVariantName
+import com.cloudimage.core.datastore.UserPreferencesRepository
 import com.cloudimage.core.testing.FakeDownloadsRepository
 import com.cloudimage.core.testing.FakeFavoritesRepository
 import com.cloudimage.core.testing.FakeHistoryRepository
@@ -31,6 +33,7 @@ import com.cloudimage.core.testing.FakeWallpaperSources
 import com.cloudimage.core.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -42,6 +45,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /**
  * The preview screen's logic is tested against the shared fakes: state
@@ -51,6 +55,10 @@ import org.junit.Test
 class DetailViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
+
+    /** Scratch space for the temp DataStore behind the preferences fake. */
+    @get:Rule
+    val tmpFolder: TemporaryFolder = TemporaryFolder.builder().assureDeletion().build()
 
     private val applier = FakeWallpaperApplier()
     private val saver = FakeWallpaperSaver()
@@ -109,6 +117,7 @@ class DetailViewModelTest {
     private fun createViewModel(
         encoded: String?,
         session: ViewerSession = viewerSession,
+        scope: TestScope = TestScope(),
     ): DetailViewModel =
         DetailViewModel(
             savedStateHandle = SavedStateHandle(mapOf(DetailDestination.arg to encoded)),
@@ -121,6 +130,15 @@ class DetailViewModelTest {
             downloadsRepository = downloads,
             sources = sources,
             viewerSession = session,
+            // UI-audit R09: a real DataStore-backed repository over a temp
+            // file, the Browse test's house pattern — the apply-target
+            // memory must survive exactly as it will on a device.
+            userPreferencesRepository =
+                UserPreferencesRepository(
+                    PreferenceDataStoreFactory.create(scope = scope.backgroundScope) {
+                        tmpFolder.newFile("detail_prefs_${System.nanoTime()}.preferences_pb")
+                    },
+                ),
         )
 
     @Test

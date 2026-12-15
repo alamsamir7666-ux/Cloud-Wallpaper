@@ -11,6 +11,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cloudimage.app.ui.onboarding.OnboardingScreen
 import com.cloudimage.app.ui.theme.CloudimageTheme
+import com.cloudimage.core.model.ThemeMode
 
 /**
  * The root composable: owns the theme (dynamic colors follow preferences)
@@ -21,7 +22,12 @@ fun CloudimageAppRoot(modifier: Modifier = Modifier) {
     val viewModel: AppViewModel = hiltViewModel()
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
 
-    CloudimageTheme(dynamicColor = preferences?.dynamicColorsEnabled ?: true) {
+    // UI-audit R11: the theme mode rides the same preferences flow as
+    // dynamic color — the theme recomposes the moment the setting lands.
+    CloudimageTheme(
+        themeMode = preferences?.themeMode ?: ThemeMode.SYSTEM,
+        dynamicColor = preferences?.dynamicColorsEnabled ?: true,
+    ) {
         val loaded = preferences
         when {
             // Still reading DataStore — the splash screen covers this window.

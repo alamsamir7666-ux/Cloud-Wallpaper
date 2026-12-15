@@ -33,6 +33,21 @@ val md_light_inverseOnSurface = Color(0xFFECEFEF)
 val md_light_inversePrimary = Color(0xFF80D4D6)
 val md_light_scrim = Color(0xFF000000)
 
+// UI-audit R11: the container roles the static scheme never declared, so
+// every surfaceContainer read (the browse FAB, bars, menus) fell back to
+// material3's baseline purple-grey family. Derived from the same teal-tinted
+// surface ramp the declared roles already use: background < surface <
+// surfaceContainerLowest..Highest, cool grey leaning teal, not violet.
+val md_light_surfaceContainerLowest = Color(0xFFFFFFFF)
+val md_light_surfaceContainerLow = Color(0xFFF0F4F4)
+val md_light_surfaceContainer = Color(0xFFEAF0F0)
+val md_light_surfaceContainerHigh = Color(0xFFE4EBEB)
+val md_light_surfaceContainerHighest = Color(0xFFDEE5E5)
+// surfaceBright/Dim complete the M3 surface set (dialogs, menus) in the
+// same family.
+val md_light_surfaceBright = Color(0xFFF5F8F8)
+val md_light_surfaceDim = Color(0xFFDBE2E2)
+
 val md_dark_primary = Color(0xFF80D4D6)
 val md_dark_onPrimary = Color(0xFF003737)
 val md_dark_primaryContainer = Color(0xFF004F50)
@@ -61,3 +76,53 @@ val md_dark_inverseSurface = Color(0xFFDFE4E4)
 val md_dark_inverseOnSurface = Color(0xFF2B3131)
 val md_dark_inversePrimary = Color(0xFF006A6B)
 val md_dark_scrim = Color(0xFF000000)
+
+// UI-audit R11: the dark scheme's container ramp in the same teal family —
+// a rising ladder off the 0xFF141A1A surface the declared roles use, so
+// surfaceContainer reads as a lighter step of the app's own dark teal, not
+// the baseline palette's violet-grey.
+val md_dark_surfaceContainerLowest = Color(0xFF0E1414)
+val md_dark_surfaceContainerLow = Color(0xFF1C2222)
+val md_dark_surfaceContainer = Color(0xFF202727)
+val md_dark_surfaceContainerHigh = Color(0xFF2A3232)
+val md_dark_surfaceContainerHighest = Color(0xFF353D3D)
+val md_dark_surfaceBright = Color(0xFF3A4242)
+val md_dark_surfaceDim = Color(0xFF101414)
+
+// The AMOLED mode (UI-audit R11): true black surfaces for OLED panels,
+// everything else carried over from the dark teal scheme.
+val md_amoled_primary = Color(0xFF80D4D6)
+val md_amoled_onPrimary = Color(0xFF003737)
+val md_amoled_primaryContainer = Color(0xFF004F50)
+val md_amoled_onPrimaryContainer = Color(0xFF9CF1F1)
+val md_amoled_secondary = Color(0xFFB0CBCB)
+val md_amoled_onSecondary = Color(0xFF1B3435)
+val md_amoled_secondaryContainer = Color(0xFF324B4C)
+val md_amoled_onSecondaryContainer = Color(0xFFCCE8E9)
+val md_amoled_tertiary = Color(0xFFB3C8E8)
+val md_amoled_onTertiary = Color(0xFF1A3050)
+val md_amoled_tertiaryContainer = Color(0xFF334869)
+val md_amoled_onTertiaryContainer = Color(0xFFD3E4FF)
+val md_amoled_error = Color(0xFFFFB4AB)
+val md_amoled_onError = Color(0xFF690005)
+val md_amoled_errorContainer = Color(0xFF93000A)
+val md_amoled_onErrorContainer = Color(0xFFFFDAD6)
+val md_amoled_background = Color(0xFF000000)
+val md_amoled_onBackground = Color(0xFFDFE4E4)
+val md_amoled_surface = Color(0xFF000000)
+val md_amoled_onSurface = Color(0xFFDFE4E4)
+val md_amoled_surfaceVariant = Color(0xFF3F4949)
+val md_amoled_onSurfaceVariant = Color(0xFFBEC8C8)
+val md_amoled_outline = Color(0xFF899393)
+val md_amoled_outlineVariant = Color(0xFF3F4949)
+val md_amoled_inverseSurface = Color(0xFFDFE4E4)
+val md_amoled_inverseOnSurface = Color(0xFF2B3131)
+val md_amoled_inversePrimary = Color(0xFF006A6B)
+val md_amoled_scrim = Color(0xFF000000)
+val md_amoled_surfaceContainerLowest = Color(0xFF000000)
+val md_amoled_surfaceContainerLow = Color(0xFF0D1111)
+val md_amoled_surfaceContainer = Color(0xFF121616)
+val md_amoled_surfaceContainerHigh = Color(0xFF1A1E1E)
+val md_amoled_surfaceContainerHighest = Color(0xFF222626)
+val md_amoled_surfaceBright = Color(0xFF262A2A)
+val md_amoled_surfaceDim = Color(0xFF000000)

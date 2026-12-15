@@ -16,6 +16,7 @@ import com.cloudimage.core.data.repository.WallpaperApplier
 import com.cloudimage.core.data.repository.WallpaperSaver
 import com.cloudimage.core.data.repository.WallpaperSources
 import com.cloudimage.core.data.viewer.ViewerSession
+import com.cloudimage.core.datastore.UserPreferencesRepository
 import com.cloudimage.core.model.HistoryAction
 import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.core.model.WallpaperDetails
@@ -166,6 +167,18 @@ data class DetailUiState(
      * between and the download proceeds directly.
      */
     val sizeVariants: List<SearchSizeVariant> = emptyList(),
+    /**
+     * UI-audit R08: provider ids resolved to their display names (from the
+     * sources pipeline), so the info sheet can say "Wallhaven" instead of
+     * "com.cloudimage.wallhaven". Empty until the source list arrives.
+     */
+    val sourceNames: Map<String, String> = emptyMap(),
+    /**
+     * UI-audit R09: the target the user last picked in the apply sheet,
+     * or null until the first pick — the main button then applies here
+     * directly instead of reopening the sheet every time.
+     */
+    val lastApplyTarget: ApplyTarget? = null,
 )
 
 /**
@@ -197,6 +210,7 @@ class DetailViewModel
         private val downloadsRepository: DownloadsRepository,
         private val sources: WallpaperSources,
         private val viewerSession: ViewerSession,
+        private val userPreferencesRepository: UserPreferencesRepository,
     ) : ViewModel() {
         private val initialWallpaper = DetailDestination.decode(savedStateHandle[DetailDestination.arg])
 
@@ -228,6 +242,23 @@ class DetailViewModel
         val events: SharedFlow<DetailEvent> = _events.asSharedFlow()
 
         init {
+            // UI-audit R09: the remembered apply target streams into the
+            // state, so the main button knows whether to apply directly
+            // or open the sheet on first use.
+            userPreferencesRepository.lastApplyTarget
+                .onEach { stored ->
+                    val target = stored?.let { runCatching { ApplyTarget.valueOf(it) }.getOrNull() }
+                    _state.update { it.copy(lastApplyTarget = target) }
+                }.launchIn(viewModelScope)
+
+            // UI-audit R08: source ids resolved to display names for the
+            // info sheet.
+            sources.sources
+                .onEach { list ->
+                    val names = list.orEmpty().associate { it.id to it.name }
+                    _state.update { it.copy(sourceNames = names) }
+                }.launchIn(viewModelScope)
+
             initialWallpaper?.let { wallpaper ->
                 viewModelScope.launch { historyRepository.record(wallpaper, HistoryAction.VIEWED) }
                 observeWallpaperFlags()
@@ -314,6 +345,9 @@ class DetailViewModel
         fun onApply(target: ApplyTarget) {
             val wallpaper = _state.value.wallpaper ?: return
             if (_state.value.applyOp is OperationState.Running) return
+            // UI-audit R09: every explicit pick becomes the remembered
+            // target, so the next apply starts with this choice.
+            viewModelScope.launch { userPreferencesRepository.setLastApplyTarget(target.name) }
             viewModelScope.launch {
                 _state.update { it.copy(applyOp = OperationState.Running) }
                 when (val result = applier.apply(wallpaper, target)) {

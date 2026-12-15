@@ -1,5 +1,6 @@
 package com.cloudimage.feature.browse
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -64,6 +65,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -78,6 +80,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -86,6 +89,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cloudimage.core.designsystem.CategorySidebar
@@ -123,6 +127,24 @@ fun BrowseScreen(
     // changes, closes on outside tap, back gesture or a category pick.
     var sidebarOpen by rememberSaveable { mutableStateOf(false) }
     val albumMode = state.mode == BrowseMode.ALBUMS
+
+    // UI-audit R04: the category panel is dark glass over the feed, so
+    // while it is open the status-bar icons go light and return to the
+    // system style when it closes. The rest of Browse keeps whatever
+    // the platform picked — this screen's surfaces follow the theme.
+    val sidebarView = LocalView.current
+    DisposableEffect(sidebarView) {
+        val controller =
+            WindowCompat.getInsetsController((sidebarView.context as Activity).window, sidebarView)
+        val previous = controller.isAppearanceLightStatusBars
+        controller.isAppearanceLightStatusBars = !sidebarOpen
+        onDispose { controller.isAppearanceLightStatusBars = previous }
+    }
+    LaunchedEffect(sidebarOpen) {
+        val controller =
+            WindowCompat.getInsetsController((sidebarView.context as Activity).window, sidebarView)
+        controller.isAppearanceLightStatusBars = !sidebarOpen
+    }
 
     // Hoisted so the source FAB can react to the feed's scroll direction —
     // whichever list is on screen.
@@ -1125,6 +1147,12 @@ private fun NoSources(
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // UI-audit R03: the failure branch above already had its way
+            // out; the plain first-run branch gets the same one — an
+            // empty screen is never a dead end.
+            FilledTonalButton(onClick = onOpenExtensions) {
+                Text(stringResource(R.string.browse_no_sources_open_extensions))
+            }
         }
     }
 }

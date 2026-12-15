@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import app.cash.turbine.test
 import com.cloudimage.core.model.RotationSettings
 import com.cloudimage.core.model.RotationTarget
+import com.cloudimage.core.model.ThemeMode
 import com.cloudimage.core.model.UserPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -180,6 +181,40 @@ class UserPreferencesRepositoryTest {
             repository.setMuzeiFeedPage(0)
 
             assertEquals(1, repository.muzeiFeedPage.first())
+        }
+
+    @Test
+    fun lastApplyTargetIsAbsentUntilFirstPickAndThenPersists() =
+        runTest {
+            val repository = UserPreferencesRepository(newDataStore(backgroundScope))
+
+            // UI-audit R09: null until the user picks a target once.
+            assertEquals(null, repository.lastApplyTarget.first())
+
+            repository.setLastApplyTarget("BOTH")
+
+            assertEquals("BOTH", repository.lastApplyTarget.first())
+        }
+
+    @Test
+    fun themeModeDefaultsToSystemPersistsAndDegradesOnUnknownNames() =
+        runTest {
+            val dataStore = newDataStore(backgroundScope)
+            val repository = UserPreferencesRepository(dataStore)
+
+            // UI-audit R11: SYSTEM until the user chooses otherwise.
+            assertEquals(ThemeMode.SYSTEM, repository.preferences.first().themeMode)
+
+            repository.setThemeMode(ThemeMode.AMOLED)
+
+            assertEquals(ThemeMode.AMOLED, repository.preferences.first().themeMode)
+
+            // A stored name this build doesn't know (a settings backup from
+            // another install) reads as SYSTEM instead of crashing — the
+            // same contract as the rotation target above.
+            dataStore.edit { it[stringPreferencesKey("theme_mode")] = "PLASMA" }
+
+            assertEquals(ThemeMode.SYSTEM, repository.preferences.first().themeMode)
         }
 
     // ---- Browse feed source pinning (v1.0.6) ----

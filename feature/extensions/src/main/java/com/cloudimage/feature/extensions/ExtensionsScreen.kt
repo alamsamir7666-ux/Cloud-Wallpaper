@@ -1,9 +1,7 @@
 package com.cloudimage.feature.extensions
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,9 +24,13 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -186,9 +188,8 @@ private fun copyRepoDetails(
 
 /**
  * The browser list: one full-bleed row per repository, Cloudstream
- * `repository_item` style — avatar, name, url, trailing delete.
+ * `repository_item` style — avatar, name, url, trailing overflow.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RepoBrowserList(
     state: ExtensionsUiState,
@@ -208,7 +209,7 @@ private fun RepoBrowserList(
             )
         }
         if (state.repos.isEmpty()) {
-            item { ReposEmptyState() }
+            item { ReposEmptyState(onAddRepository = { showAddRepo = true }) }
         } else {
             items(
                 state.repos,
@@ -218,7 +219,7 @@ private fun RepoBrowserList(
                     repo = repo,
                     updateCount = state.updateCountByRepo[repo.id] ?: 0,
                     onClick = { onOpenRepo(repo) },
-                    onLongClick = { onCopyRepo(repo) },
+                    onCopy = { onCopyRepo(repo) },
                     onRemove = { onRemoveRepo(repo) },
                 )
             }
@@ -226,14 +227,13 @@ private fun RepoBrowserList(
     }
 }
 
-/** One repository row — tap to browse, long-press to copy, icon to remove. */
-@OptIn(ExperimentalFoundationApi::class)
+/** One repository row — tap to browse; the overflow carries copy and remove (UI-audit R06). */
 @Composable
 private fun RepoRow(
     repo: StoredRepo,
     updateCount: Int,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onCopy: () -> Unit,
     onRemove: () -> Unit,
 ) {
     Row(
@@ -241,10 +241,8 @@ private fun RepoRow(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                ).padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+                .clickable(onClick = onClick)
+                .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MonogramAvatar(
@@ -296,15 +294,47 @@ private fun RepoRow(
                 }
             }
         }
-        IconButton(
-            onClick = onRemove,
-            modifier = Modifier.testTag("extensions:repo-delete:${repo.id}"),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.DeleteOutline,
-                contentDescription = stringResource(R.string.extensions_remove_repo),
-                tint = MaterialTheme.colorScheme.error,
-            )
+        // UI-audit R06: the row's actions move into an overflow menu —
+        // Copy was a long-press nothing advertised, and a red delete
+        // icon in every row made a routine list read like a list of
+        // dangers. Tap stays "open the repository".
+        var actionsOpen by remember { mutableStateOf(false) }
+        Box {
+            IconButton(
+                onClick = { actionsOpen = true },
+                modifier = Modifier.testTag("extensions:repo-actions:${repo.id}"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = stringResource(R.string.extensions_repo_actions),
+                )
+            }
+            DropdownMenu(
+                expanded = actionsOpen,
+                onDismissRequest = { actionsOpen = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.extensions_copy_repo)) },
+                    onClick = {
+                        actionsOpen = false
+                        onCopy()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.extensions_remove_repo)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    },
+                    onClick = {
+                        actionsOpen = false
+                        onRemove()
+                    },
+                )
+            }
         }
     }
 }
@@ -344,11 +374,9 @@ private fun CountsBar(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = stringResource(R.string.extensions_title),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            // UI-audit R06: the screen title used to repeat here as the
+            // bar's label — the bar is itself the label now; the legend
+            // under it names the segments.
             Row(
                 modifier =
                     Modifier
@@ -418,7 +446,7 @@ private fun StatLegend(
 }
 
 @Composable
-private fun ReposEmptyState() {
+private fun ReposEmptyState(onAddRepository: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -443,6 +471,12 @@ private fun ReposEmptyState() {
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // UI-audit R03: the FAB offers the same tap, but an empty state
+        // that explains itself and stops is a dead end — the first
+        // repository stays one visible button away.
+        FilledTonalButton(onClick = onAddRepository) {
+            Text(stringResource(R.string.extensions_add_repo))
+        }
     }
 }
 

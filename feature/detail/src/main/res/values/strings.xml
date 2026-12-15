@@ -25,7 +25,21 @@
     <string name="detail_target_both">Both screens</string>
     <string name="detail_target_both_hint">Home and lock screen together</string>
 
+    <!-- UI-audit R09: the main button applies to the remembered target
+         directly; this label covers the chevron that still opens the
+         full target sheet. -->
+    <string name="detail_change_target">Change target</string>
+
     <string name="detail_info_title">Wallpaper info</string>
+    <!-- UI-audit R08: the sheet reads like the rest of the app — a real
+         title, ratings as words, the id behind a copy action, tags that
+         keep browsing. -->
+    <string name="detail_rating_sfw">Safe</string>
+    <string name="detail_rating_sketchy">Sketchy</string>
+    <string name="detail_rating_nsfw">Explicit</string>
+    <string name="detail_copy_id">Copy wallpaper ID</string>
+    <string name="detail_id_copied">Wallpaper ID copied</string>
+    <string name="detail_search_tag_action">Search this tag</string>
     <string name="detail_info_hint">Swipe up for details</string>
     <string name="detail_info_tags">Tags</string>
     <string name="detail_info_resolution">Resolution</string>

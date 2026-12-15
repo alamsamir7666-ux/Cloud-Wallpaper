@@ -1,5 +1,6 @@
 package com.cloudimage.feature.detail
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -49,6 +50,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -84,6 +86,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -94,17 +97,24 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.cloudimage.core.data.repository.ApplyTarget
+import com.cloudimage.core.model.ContentRating
 import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.core.model.WallpaperDetails
 import com.cloudimage.core.search.SearchSizeVariant
@@ -132,6 +142,8 @@ import java.util.Locale
 fun DetailScreen(
     onBack: () -> Unit,
     onOpenWallpaper: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
+    // UI-audit R08: a tag tapped in the info sheet runs as a search.
+    onSearchTag: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: DetailViewModel = hiltViewModel(),
 ) {
@@ -142,6 +154,21 @@ fun DetailScreen(
     var showInfoSheet by remember { mutableStateOf(false) }
     var showSizeSheet by remember { mutableStateOf(false) }
     val wallpaper = state.wallpaper
+
+    // UI-audit R04: the viewer is the one screen that owns a dark
+    // surface edge-to-edge, so its status-bar icons go light while it
+    // shows and return to whatever they were when it leaves. The
+    // activity is edge-to-edge from the splash screen onward; without
+    // this call the bar's icons keep the system style the rest of the
+    // app chose, which washes out over dark wallpapers.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.context as Activity).window
+        val controller = WindowCompat.getInsetsController(window, view)
+        val previous = controller.isAppearanceLightStatusBars
+        controller.isAppearanceLightStatusBars = false
+        onDispose { controller.isAppearanceLightStatusBars = previous }
+    }
 
     // The browsing list: the grid this viewer was opened from (parked in
     // the ViewerSession), grown by the lookalike fallback when nothing
@@ -254,6 +281,9 @@ fun DetailScreen(
                 downloadProgress = state.downloadProgress,
                 isDownloaded = state.isDownloaded,
                 moreLikeThis = state.moreLikeThis,
+                // UI-audit R09: a remembered target applies directly; the
+                // chevron beside the button keeps the sheet one tap away.
+                lastApplyTarget = state.lastApplyTarget,
                 onOpenWallpaper = { wallpapers, index ->
                     // Browsing onward from a lookalike tap: prepend the
                     // wallpaper on screen so "previous" from the first
@@ -261,7 +291,14 @@ fun DetailScreen(
                     onOpenWallpaper(listOf(wallpaper) + wallpapers, index + 1)
                 },
                 onOpenInfo = { showInfoSheet = true },
-                onSetWallpaper = { showTargetSheet = true },
+                onSetWallpaper = {
+                    // UI-audit R09: first use opens the sheet so a target
+                    // gets chosen; afterwards the button applies to the
+                    // remembered one without the detour.
+                    val target = state.lastApplyTarget
+                    if (target == null) showTargetSheet = true else viewModel.onApply(target)
+                },
+                onOpenTargetSheet = { showTargetSheet = true },
                 // A search result with honest smaller sizes to offer opens
                 // the size picker instead of saving outright; everything
                 // else — every other wallpaper, an unverifiable size —
@@ -301,6 +338,8 @@ fun DetailScreen(
         InfoSheet(
             wallpaper = wallpaper,
             details = state.details,
+            sourceNames = state.sourceNames,
+            onSearchTag = onSearchTag,
             onDismiss = { showInfoSheet = false },
         )
     }
@@ -356,8 +395,15 @@ private fun ScrimIconButton(
         Icon(
             imageVector = imageVector,
             contentDescription = contentDescription,
+            // UI-audit R01: 0.35f black gave 2.43:1 over a white
+            // wallpaper; 0.50f reaches 3.95:1, past the 3:1 minimum for
+            // controls.
             tint = tint,
-            modifier = Modifier.background(Color.Black.copy(alpha = 0.35f), CircleShape).padding(4.dp).size(24.dp),
+            modifier =
+                Modifier
+                    .background(Color.Black.copy(alpha = 0.50f), CircleShape)
+                    .padding(4.dp)
+                    .size(24.dp),
         )
     }
 }
@@ -367,6 +413,12 @@ private fun ScrimIconButton(
  * swipe-up affordance for the info sheet, and the same-provider carousel —
  * which steps aside while the image is zoomed so nothing competes with
  * pixel inspection (v1.0.17).
+ *
+ * UI-audit R01: one vertical gradient carries every piece of white
+ * text drawn over the user's wallpaper — transparent at the carousel's
+ * top to 55% black at the screen's foot. The user's image stays the
+ * hero; the furniture on top of it stays readable on a white
+ * wallpaper (4.74:1 for text, 3.95:1 for the icon circles at 50%).
  */
 @Composable
 private fun DetailBottomActions(
@@ -378,36 +430,64 @@ private fun DetailBottomActions(
     downloadProgress: DownloadProgress?,
     isDownloaded: Boolean,
     moreLikeThis: List<Wallpaper>,
+    lastApplyTarget: ApplyTarget?,
     onOpenWallpaper: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
     onOpenInfo: () -> Unit,
     onSetWallpaper: () -> Unit,
+    onOpenTargetSheet: () -> Unit,
     onSave: () -> Unit,
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth().navigationBarsPadding()) {
-        AnimatedVisibility(
-            visible = moreLikeThis.isNotEmpty() && !zoomed,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
+    Box(modifier = modifier.fillMaxWidth()) {
+        // The scrim: deepest at the nav bar, fading to nothing by the
+        // top of the carousel so the picture reads through. It sits
+        // behind the furniture only — never between the user and the
+        // image above it.
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            0.45f to Color.Black.copy(alpha = 0.35f),
+                            1f to Color.Black.copy(alpha = 0.55f),
+                        ),
+                    ),
+        )
+        Column(
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding(),
         ) {
-            MoreLikeThisRow(
-                wallpapers = moreLikeThis,
-                onOpenWallpaper = onOpenWallpaper,
+            AnimatedVisibility(
+                visible = moreLikeThis.isNotEmpty() && !zoomed,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                MoreLikeThisRow(
+                    wallpapers = moreLikeThis,
+                    onOpenWallpaper = onOpenWallpaper,
+                )
+            }
+            InfoHandleRow(onOpenInfo = onOpenInfo)
+            DetailBottomBar(
+                applyBusy = applyBusy,
+                saveBusy = saveBusy,
+                shareBusy = shareBusy,
+                saveSucceeded = saveSucceeded,
+                downloadProgress = downloadProgress,
+                isDownloaded = isDownloaded,
+                lastApplyTarget = lastApplyTarget,
+                onSetWallpaper = onSetWallpaper,
+                onOpenTargetSheet = onOpenTargetSheet,
+                onSave = onSave,
+                onShare = onShare,
             )
         }
-        InfoHandleRow(onOpenInfo = onOpenInfo)
-        DetailBottomBar(
-            applyBusy = applyBusy,
-            saveBusy = saveBusy,
-            shareBusy = shareBusy,
-            saveSucceeded = saveSucceeded,
-            downloadProgress = downloadProgress,
-            isDownloaded = isDownloaded,
-            onSetWallpaper = onSetWallpaper,
-            onSave = onSave,
-            onShare = onShare,
-        )
     }
 }
 
@@ -462,7 +542,10 @@ private fun InfoHandleRow(
                 ).clickable(onClick = onOpenInfo),
     ) {
         Surface(
-            color = Color.White.copy(alpha = 0.12f),
+            // UI-audit R01: a 12% white pill measured 1.0:1 over a white
+            // wallpaper; a 60% black pill reaches 5.74:1 behind the
+            // label at full opacity.
+            color = Color.Black.copy(alpha = 0.60f),
             shape = RoundedCornerShape(50),
             modifier =
                 Modifier.graphicsLayer {
@@ -476,12 +559,12 @@ private fun InfoHandleRow(
                 Icon(
                     imageVector = Icons.Rounded.KeyboardArrowUp,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.85f),
+                    tint = Color.White,
                     modifier = Modifier.size(16.dp),
                 )
                 Text(
                     text = stringResource(R.string.detail_info_hint),
-                    color = Color.White.copy(alpha = 0.9f),
+                    color = Color.White,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(start = 4.dp),
                 )
@@ -495,6 +578,10 @@ private fun InfoHandleRow(
  * and share as circular icon buttons on the right with a deliberate gap —
  * twice the row's rhythm — so the two read as distinct actions, not one
  * clustered control.
+ *
+ * UI-audit R09: once a target has been picked the main button names it —
+ * "Set wallpaper · Home screen" — and applies directly; the small chevron
+ * glued to its end reopens the target sheet for the exceptions.
  */
 @Composable
 private fun DetailBottomBar(
@@ -504,11 +591,21 @@ private fun DetailBottomBar(
     saveSucceeded: Boolean,
     downloadProgress: DownloadProgress?,
     isDownloaded: Boolean,
+    lastApplyTarget: ApplyTarget?,
     onSetWallpaper: () -> Unit,
+    onOpenTargetSheet: () -> Unit,
     onSave: () -> Unit,
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val targetLabel =
+        when (lastApplyTarget) {
+            ApplyTarget.HOME -> stringResource(R.string.detail_target_home)
+            ApplyTarget.LOCK -> stringResource(R.string.detail_target_lock)
+            ApplyTarget.BOTH -> stringResource(R.string.detail_target_both)
+            null -> ""
+        }
+    val changeTargetDescription = stringResource(R.string.detail_change_target)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -526,6 +623,30 @@ private fun DetailBottomBar(
             }
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.detail_set_wallpaper))
+            if (lastApplyTarget != null) {
+                // The remembered target rides the button as a suffix, so
+                // the one-tap apply never feels like a guess.
+                Text(
+                    text = " · $targetLabel",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (lastApplyTarget != null) {
+            IconButton(onClick = onOpenTargetSheet) {
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowUp,
+                    contentDescription = changeTargetDescription,
+                    tint = Color.White,
+                    modifier =
+                        Modifier
+                            .background(Color.Black.copy(alpha = 0.50f), CircleShape)
+                            .size(24.dp),
+                )
+            }
         }
         Spacer(Modifier.weight(1f))
         DownloadButton(
@@ -663,14 +784,17 @@ private fun DownloadButton(
                         }
                 }
             Surface(
-                color = Color.White.copy(alpha = 0.12f),
+                // UI-audit R01: same cure as the info-handle pill — a
+                // 60% black chip instead of 12% white, so the byte
+                // count stays readable on any wallpaper.
+                color = Color.Black.copy(alpha = 0.60f),
                 shape = RoundedCornerShape(50),
                 modifier = Modifier.padding(top = 4.dp),
             ) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.9f),
+                    color = Color.White,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                 )
             }
@@ -702,7 +826,11 @@ private fun MoreLikeThisRow(
         Text(
             text = stringResource(R.string.detail_more_like_this),
             style = MaterialTheme.typography.titleSmall,
-            color = Color.White.copy(alpha = 0.9f),
+            // UI-audit R01: full opacity — the scrim gradient behind the
+            // bottom stack (see DetailBottomActions) now carries the
+            // contrast instead of the text's translucency standing in
+            // for style.
+            color = Color.White,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 20.dp),
@@ -889,15 +1017,18 @@ private fun formatEstimateKb(kb: Int): String =
 private fun InfoSheet(
     wallpaper: Wallpaper,
     details: WallpaperDetails?,
+    sourceNames: Map<String, String>,
+    onSearchTag: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Text(
-            text = stringResource(R.string.detail_info_title),
+            text = wallpaper.title ?: stringResource(R.string.detail_info_title),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
@@ -913,12 +1044,41 @@ private fun InfoSheet(
             label = stringResource(R.string.detail_info_file_size),
             value = details?.fileSizeBytes?.let(::formatFileSize).orDash(),
         )
-        InfoRow(label = stringResource(R.string.detail_info_provider), value = wallpaper.providerId)
+        // UI-audit R08: the display name the sources pipeline already
+        // holds, with the raw id as the honest fallback.
+        InfoRow(
+            label = stringResource(R.string.detail_info_provider),
+            value = sourceNames[wallpaper.providerId] ?: wallpaper.providerId,
+        )
+        // UI-audit R08: words from string resources, not a lowercased
+        // enum constant only an English speaker would parse.
         InfoRow(
             label = stringResource(R.string.detail_info_rating),
-            value = wallpaper.contentRating.name.lowercase(),
+            value =
+                stringResource(
+                    when (wallpaper.contentRating) {
+                        ContentRating.SFW -> R.string.detail_rating_sfw
+                        ContentRating.SKETCHY -> R.string.detail_rating_sketchy
+                        ContentRating.NSFW -> R.string.detail_rating_nsfw
+                    },
+                ),
         )
-        InfoRow(label = stringResource(R.string.detail_info_id), value = wallpaper.id)
+        // UI-audit R08: the database id stops being furniture — a copy
+        // icon holds it, ready for a bug report or a shared link.
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.detail_info_id)) },
+            supportingContent = { Text(wallpaper.id) },
+            trailingContent = {
+                IconButton(
+                    onClick = { clipboard.setText(AnnotatedString(wallpaper.id)) },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ContentCopy,
+                        contentDescription = stringResource(R.string.detail_copy_id),
+                    )
+                }
+            },
+        )
         if (wallpaper.tags.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.detail_info_tags),
@@ -931,9 +1091,16 @@ private fun InfoSheet(
                 modifier = Modifier.padding(horizontal = 24.dp),
             ) {
                 wallpaper.tags.take(MAX_INFO_TAG_CHIPS).forEach { tag ->
+                    // UI-audit R08: a tag is a way to keep browsing — one
+                    // tap runs it as a search in the Search tab.
+                    val tagDescription = stringResource(R.string.detail_search_tag_action)
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier =
+                            Modifier.clickable(onClick = { onSearchTag(tag) }).semantics {
+                                contentDescription = tagDescription
+                            },
                     ) {
                         Text(
                             text = tag,

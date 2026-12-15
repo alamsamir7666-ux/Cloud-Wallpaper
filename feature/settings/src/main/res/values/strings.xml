@@ -11,6 +11,12 @@
     <string name="settings_colors_title">Dynamic colors</string>
     <string name="settings_colors_body">Theme follows your system wallpaper (Android 12+).</string>
     <string name="settings_grid_title">Grid columns</string>
+    <!-- UI-audit R11: the theme-mode setting the Appearance section lacked. -->
+    <string name="settings_theme_title">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_amoled">AMOLED</string>
     <string name="settings_favorites_title">Favorites</string>
     <string name="settings_favorites_value">%1$d saved</string>
     <string name="settings_history_title">History</string>
@@ -54,4 +60,12 @@
     <string name="settings_rotation_error_decode">The image could not be decoded.</string>
     <string name="settings_rotation_error_unsupported">This device does not support setting that screen.</string>
     <string name="settings_rotation_error_io">Setting the wallpaper failed.</string>
+
+    <!-- UI-audit R05: a plural so localizations can decline the
+         column count; before, the description was a hard-coded
+         "N columns" string only an English speaker would hear. -->
+    <plurals name="settings_grid_columns_cd">
+        <item quantity="one">1 column</item>
+        <item quantity="other">%d columns</item>
+    </plurals>
 </resources>

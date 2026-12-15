@@ -2,6 +2,7 @@ package com.cloudimage.feature.browser
 
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -83,6 +86,12 @@ fun BrowserScreen(
     var canGoBack by remember { mutableStateOf(false) }
     var hasClearance by remember(url) { mutableStateOf(false) }
 
+    // UI-audit R07: the WebView's own progress number drives a thin line
+    // under the app bar, so a page that takes ten seconds to answer looks
+    // alive and a failed page looks finished — exactly the screen where
+    // the user is least sure of what is happening.
+    var loadProgress by remember { mutableIntStateOf(100) }
+
     // History back inside the page; anything deeper than that closes the
     // browser (and its teardown fires the ladder forgiveness).
     BackHandler(enabled = canGoBack && webView != null) {
@@ -118,6 +127,18 @@ fun BrowserScreen(
             onReload = { webView?.reload() },
             onClose = onClosed,
         )
+        // UI-audit R07: a hairline between the app bar and the page —
+        // determinate while the WebView reports a number, gone at 100 %
+        // so a settled page shows nothing but content.
+        if (loadProgress < 100) {
+            LinearProgressIndicator(
+                progress = { loadProgress / 100f },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .testTag("browser:progress"),
+            )
+        }
         AndroidView(
             factory = { context ->
                 WebView(context).also { view ->
@@ -138,6 +159,15 @@ fun BrowserScreen(
                                 // cheap, both only meaningful per page.
                                 runCatching { CookieManager.getInstance().flush() }
                                 canGoBack = view.canGoBack()
+                            }
+                        }
+                    view.webChromeClient =
+                        object : WebChromeClient() {
+                            override fun onProgressChanged(
+                                view: WebView,
+                                newProgress: Int,
+                            ) {
+                                loadProgress = newProgress
                             }
                         }
                     webView = view

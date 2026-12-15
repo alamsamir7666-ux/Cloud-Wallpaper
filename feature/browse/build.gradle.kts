@@ -19,6 +19,9 @@ dependencies {
     implementation(project(":core:network"))
     implementation(project(":core:designsystem"))
 
+    // UI-audit R04: WindowCompat insets controller for light status-bar
+    // icons while the dark category panel is open.
+    implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

@@ -24,6 +24,10 @@
     <string name="extensions_add_repo_error">That did not look like a repository. Check the URL and try again.</string>
     <string name="extensions_repo_added">Repository added</string>
     <string name="extensions_repo_copied">Repository details copied</string>
+    <!-- UI-audit R06: the row's overflow actions — copy moves out of its
+         hidden long-press, remove moves out of every row's face. -->
+    <string name="extensions_copy_repo">Copy address</string>
+    <string name="extensions_repo_actions">Repository actions</string>
     <string name="extensions_repos_empty_title">No repositories yet</string>
     <string name="extensions_repos_empty_body">Add one to browse and install more wallpaper sources.</string>
     <string name="extensions_remove_repo">Remove repository</string>
