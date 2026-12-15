@@ -64,7 +64,6 @@ import com.cloudimage.core.model.HistoryAction
 import com.cloudimage.core.model.HistoryEntry
 import com.cloudimage.core.model.Wallpaper
 
-/** The three pages of the library. */
 /** The library's three tabs; public so :app routes can name one (UI-audit R06). */
 enum class LibraryTab {
     FAVORITES,
