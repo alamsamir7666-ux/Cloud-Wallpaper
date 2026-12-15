@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitPointerUpOrCancellation
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
@@ -45,6 +44,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
@@ -58,12 +58,14 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastAny
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.core.network.ImageProgressRegistry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.withTimeoutOrNull
 import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.coil.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
@@ -578,27 +580,36 @@ private fun Modifier.verticalDismissDrag(
 /**
  * UI-audit R10: the single-tap chrome toggle for the fullscreen picture.
  *
- * Deliberately not compose's stock tap-detector helper: its onDoubleTap
- * path parks the first tap for the whole double-tap window before
- * acting, so every plain tap would lag a third of a second behind the
- * finger — and its null-onDoubleTap configuration lets the second tap
- * fall through, which would toggle the chrome right after a double-tap
- * zoom engaged it. This detector instead acts on the FIRST up that no
- * one else wanted, and owes its double-tap safety to timing alone:
+ * Deliberately hand-rolled — neither compose's stock tap helper nor its
+ * scope-level waits fit the choreography this screen already has:
  *
- * - the first tap toggles immediately;
- * - a second down arriving inside the double-tap window (300 ms — the
- *   same constant compose's own tap detectors use) flips a flag whose
- *   ONLY effect is to swallow the second tap's toggle, so telephoto's
- *   double-tap zoom runs its full second-press gesture undisturbed —
- *   the zoom already engaged on that press before any up could fire;
- * - any gesture that crossed slop (a drag, a pinch taking shape) never
- *   reaches the up this detector waits for, and the dismiss-drag layer
- *   beside it consumes the moves anyway.
+ * - The zoomable (telephoto) consumes EVERY tap's down and up on the
+ *   image for its own double-tap bookkeeping, consumed or not (see its
+ *   tappableAndQuickZoomable: firstDown.consume(), firstUp?.consume()).
+ *   The scope's consumed-event waits would therefore see every tap
+ *   canceled and a detector built on them would never fire at all.
+ * - The stock helper's onDoubleTap path parks the first tap for the
+ *   whole double-tap window before acting, which would lag every plain
+ *   tap by a third of a second — and handing it a null onDoubleTap lets
+ *   the second tap fall through, toggling the chrome right after a
+ *   double-tap zoom.
  *
- * The guards mirror [verticalDismissDrag]'s: no participation while
- * zoomed (the zoomable owns the finger for the whole gesture), none
- * while a dismiss exit owns the screen.
+ * So this detector watches raw events and tolerates the zoomable's
+ * consumption, with three rules keeping it out of everyone's way:
+ *
+ * - only a lone pointer counts (a second finger is a pinch — stand
+ *   down), and a move past touch slop before the up means a drag took
+ *   the gesture (the dismiss layer or the zoomable's pan);
+ * - a press held past the long-press timeout is not a tap either;
+ * - the FIRST up toggles immediately (zero lag), and if a second down
+ *   arrives inside the zoomable's own double-tap window
+ *   (viewConfiguration.doubleTapTimeoutMillis, the exact deadline its
+ *   zoom waits on), the toggle is UNDONE — a double-tap zoom never
+ *   moves the chrome, on either press.
+ *
+ * While zoomed (the zoomable owns the finger for the whole gesture) and
+ * while a dismiss exit owns the screen, the layer does not participate
+ * at all — the same guards as the dismiss drag beside it.
  */
 private fun Modifier.pictureTapToggle(
     zoomFraction: () -> Float,
@@ -606,9 +617,8 @@ private fun Modifier.pictureTapToggle(
     onToggle: () -> Unit,
 ): Modifier =
     pointerInput(Unit) {
-        val doubleTapWindowMs = DOUBLE_TAP_WINDOW_MS
-        var lastTapUpAt = 0L
-        var swallowNextTap = false
+        val slopPx = viewConfiguration.touchSlop
+        val doubleTapWindowMs = viewConfiguration.doubleTapTimeoutMillis
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
 
@@ -618,29 +628,50 @@ private fun Modifier.pictureTapToggle(
                 return@awaitEachGesture
             }
 
-            // A down inside the double-tap window belongs to the zoomable's
-            // double-tap: swallow this gesture's toggle and stand down.
-            val now = down.uptimeMillis
-            val withinWindow = now - lastTapUpAt <= doubleTapWindowMs
-            if (withinWindow) {
-                swallowNextTap = true
-                return@awaitEachGesture
+            val downTime = down.uptimeMillis
+            val downPos = down.position
+
+            // Watch the raw stream: the zoomable will consume this
+            // gesture's events for its own bookkeeping, so consumption is
+            // expected here and never a reason to stand down.
+            var up: PointerInputChange? = null
+            while (up == null) {
+                val event = awaitPointerEvent()
+                if (event.changes.size > 1) return@awaitEachGesture // pinch
+                val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                if (!event.changes.fastAny { it.pressed }) {
+                    up = change
+                } else {
+                    val moved = (change.position - downPos).getDistance()
+                    if (moved > slopPx) return@awaitEachGesture // drag
+                    if (change.uptimeMillis - downTime > viewConfiguration.longPressTimeoutMillis) {
+                        return@awaitEachGesture // long press
+                    }
+                }
             }
-            swallowNextTap = false
 
-            // Wait for the finger to lift without anything else claiming the
-            // gesture: any move consumed by a sibling (the zoomable's slop
-            // helper taking a pinch or pan, the dismiss layer locking a
-            // drag) makes the await give up and this down was not a tap.
-            val up = awaitPointerUpOrCancellation(down.id) ?: return@awaitEachGesture
-            if (up.isConsumed) return@awaitEachGesture
+            // A lone, unhurried tap: toggle now, and keep watching in case
+            // the zoomable reads the same tap as the first half of a
+            // double-tap zoom.
+            onToggle()
 
-            // A lone, unhurried tap: toggle the chrome and remember the
-            // timing so a quickly following second press is not mistaken
-            // for another one.
-            lastTapUpAt = up.uptimeMillis
-            if (!swallowNextTap) onToggle()
-            swallowNextTap = false
+            // The undo window: the zoomable's own double-tap deadline.
+            // A second press inside it is the zoom's first move — undo the
+            // toggle so a double-tap zoom leaves the chrome exactly where
+            // it was. Nothing arrives in the window: a plain tap stays.
+            val secondDown =
+                withTimeoutOrNull(doubleTapWindowMs) {
+                    var next: PointerInputChange? = null
+                    while (next == null) {
+                        val event = awaitPointerEvent()
+                        if (event.changes.size > 1) return@withTimeoutOrNull null
+                        next = event.changes.firstOrNull { it.pressed }
+                    }
+                    next
+                }
+            if (secondDown != null) {
+                onToggle() // undo: this was the first press of a double-tap zoom
+            }
         }
     }
 
@@ -769,13 +800,6 @@ private val DETAILS_NUDGE_CAP = 24.dp
 
 /** Grace before the blurred backdrop and progress chip show themselves. */
 private const val LOADING_FURNITURE_GRACE_MS = 150L
-
-/**
- * UI-audit R10: the window inside which a second tap belongs to the
- * zoomable's double-tap zoom, not the chrome toggle — the same value
- * compose's own tap detectors use.
- */
-private const val DOUBLE_TAP_WINDOW_MS = 300L
 
 /** Backoff before the one automatic retry a failed load gets. */
 private const val AUTO_RETRY_BACKOFF_MS = 4_000L
