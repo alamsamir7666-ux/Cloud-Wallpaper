@@ -44,7 +44,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import java.io.File
 
 /**
  * The preview screen's logic is tested against the shared fakes: state
@@ -54,10 +54,6 @@ import org.junit.rules.TemporaryFolder
 class DetailViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
-
-    /** Scratch space for the temp DataStore behind the preferences fake. */
-    @get:Rule
-    val tmpFolder: TemporaryFolder = TemporaryFolder.builder().assureDeletion().build()
 
     private val applier = FakeWallpaperApplier()
     private val saver = FakeWallpaperSaver()
@@ -130,11 +126,16 @@ class DetailViewModelTest {
             viewerSession = session,
             // UI-audit R09: a real DataStore-backed repository over a temp
             // file, the Browse test's house pattern — the apply-target
-            // memory must survive exactly as it will on a device.
+            // memory must survive exactly as it will on a device. The file
+            // lives in the JVM temp dir with deleteOnExit: unlike
+            // TemporaryFolder (whose assureDeletion removed it under the
+            // feet of DataStore's still-live IO actor — the source of run
+            // five's leaked FileNotFoundExceptions), nobody deletes it
+            // mid-write, and the actor dies with the forked test JVM.
             userPreferencesRepository =
                 UserPreferencesRepository(
                     PreferenceDataStoreFactory.create {
-                        tmpFolder.newFile("detail_prefs_${System.nanoTime()}.preferences_pb")
+                        File.createTempFile("detail_prefs_", ".preferences_pb").apply { deleteOnExit() }
                     },
                 ),
         )
