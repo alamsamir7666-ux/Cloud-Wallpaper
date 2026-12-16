@@ -81,4 +81,3 @@ class AppViewModel
             return route
         }
     }
-

@@ -266,7 +266,6 @@ fun CloudimageNavHost(
     }
 }
 
-
 /**
  * UI-audit R17: a NavHost destination that bridges the
  * AnimatedVisibilityScope navigation-compose already provides inside
