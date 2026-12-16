@@ -54,7 +54,7 @@ fun interface SystemWallpaperSetter {
     fun set(
         bitmap: Bitmap,
         target: ApplyTarget,
-        cropHint: Rect? = null,
+        cropHint: Rect?,
     )
 }
 
@@ -166,7 +166,6 @@ class AndroidWallpaperApplier
         )
     }
 }
-    }
 
 @VisibleForTesting
 internal fun NetworkError.toApplyError(): ApplyError =
