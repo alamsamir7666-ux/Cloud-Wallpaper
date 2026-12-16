@@ -18,24 +18,40 @@ import androidx.navigation.compose.rememberNavController
 import com.cloudimage.app.navigation.CloudimageNavHost
 import com.cloudimage.app.navigation.TopLevelDestination
 
+/**
+ * The app shell. UI-audit R15: the bar carries the four everyday
+ * destinations (Browse, Search, Library, Settings) and a re-tap of the
+ * one already on screen scrolls that screen's list back to its top —
+ * the gesture every list app has. Extensions left the bar for Settings
+ * and Browse's own links; its route survives as a pushed destination.
+ */
 @Composable
 fun CloudimageApp(modifier: Modifier = Modifier) {
     val viewModel: AppViewModel = hiltViewModel()
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
-    val topLevelRoutes = TopLevelDestination.entries.map { it.route }
+    // The bar's own routes — Extensions is a pushed screen now, so it is
+    // not part of this set and never shows the bar.
+    val topLevelRoutes = TopLevelDestination.barEntries.map { it.route }
 
     Scaffold(
         modifier = modifier,
         bottomBar = {
             if (currentDestination?.hierarchy?.any { it.route in topLevelRoutes } == true) {
                 NavigationBar {
-                    TopLevelDestination.entries.forEach { destination ->
+                    TopLevelDestination.barEntries.forEach { destination ->
                         val selected = currentDestination.hierarchy.any { it.route == destination.route }
                         NavigationBarItem(
                             selected = selected,
                             onClick = {
+                                // UI-audit R15: a tap on the destination that
+                                // is already showing is the scroll-to-top
+                                // gesture — the shell fires the tick and the
+                                // screen owns its own "top".
+                                if (selected) {
+                                    viewModel.tabReselectionSignal.fire(destination.route)
+                                }
                                 navController.navigate(destination.route) {
                                     popUpTo(navController.graph.findStartDestination().id) {
                                         saveState = true
@@ -60,6 +76,7 @@ fun CloudimageApp(modifier: Modifier = Modifier) {
         CloudimageNavHost(
             navController = navController,
             viewerSession = viewModel.viewerSession,
+            reselectionSignal = viewModel.tabReselectionSignal,
             modifier = Modifier.padding(innerPadding),
         )
     }

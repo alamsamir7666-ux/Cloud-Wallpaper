@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -75,6 +77,9 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun ExtensionsScreen(
+    // UI-audit R15: Extensions is a pushed screen now — this arrow and the
+    // system back both leave. Null keeps the old tab behavior (no bar).
+    onBack: (() -> Unit)? = null,
     onOpenRepo: (StoredRepo) -> Unit,
     onOpenInstalled: () -> Unit,
     modifier: Modifier = Modifier,
@@ -138,6 +143,7 @@ fun ExtensionsScreen(
             } else {
                 RepoBrowserList(
                     state = state,
+                    onBack = onBack,
                     onOpenRepo = onOpenRepo,
                     onRemoveRepo = { pendingRemoveRepo = it },
                     onCopyRepo = { repo ->
@@ -193,6 +199,7 @@ private fun copyRepoDetails(
 @Composable
 private fun RepoBrowserList(
     state: ExtensionsUiState,
+    onBack: (() -> Unit)?,
     onOpenRepo: (StoredRepo) -> Unit,
     onRemoveRepo: (StoredRepo) -> Unit,
     onCopyRepo: (StoredRepo) -> Unit,
@@ -203,10 +210,9 @@ private fun RepoBrowserList(
         modifier = Modifier.fillMaxSize(),
     ) {
         item {
-            Text(
-                text = stringResource(R.string.extensions_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp),
+            ExtensionsToolbarRow(
+                title = stringResource(R.string.extensions_title),
+                onBack = onBack,
             )
         }
         if (state.repos.isEmpty()) {
@@ -541,4 +547,42 @@ private fun RemoveRepoDialog(
             }
         },
     )
+}
+
+/**
+ * UI-audit R15: the pushed screen's toolbar — the house row shape from
+ * RepoDetailToolbar: back arrow (only when there is a screen to pop to),
+ * title, nothing else. As a tab-era screen the title sat in the list
+ * without status-bar padding; as a pushed screen it needs its own inset.
+ */
+@Composable
+private fun ExtensionsToolbarRow(
+    title: String,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+    ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.extensions_back),
+                )
+            }
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = if (onBack != null) 0.dp else 12.dp),
+        )
+    }
 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,8 +15,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -52,16 +57,20 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.cloudimage.core.data.navigation.TabReselectionSignal
+import com.cloudimage.core.designsystem.AdaptiveGridColumns
 import com.cloudimage.core.designsystem.CloudimageEmptyState
 import com.cloudimage.core.designsystem.PillTabRow
 import com.cloudimage.core.designsystem.WallpaperCard
 import com.cloudimage.core.model.HistoryAction
 import com.cloudimage.core.model.HistoryEntry
 import com.cloudimage.core.model.Wallpaper
+import kotlinx.coroutines.flow.filter
 
 /** The library's three tabs; public so :app routes can name one (UI-audit R06). */
 enum class LibraryTab {
@@ -92,6 +101,9 @@ fun LibraryScreen(
     onBrowseWallpapers: () -> Unit = {},
     // UI-audit R06: Settings' data rows land on the tab they count.
     initialTab: LibraryTab = LibraryTab.FAVORITES,
+    // UI-audit R15: a re-tap of the Library tab scrolls the active page's
+    // list back to its top.
+    reselectSignal: TabReselectionSignal? = null,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
@@ -100,6 +112,23 @@ fun LibraryScreen(
     var showClearDialog by remember { mutableStateOf(false) }
     val tab = LibraryTab.entries[selectedTab]
     val pagerState = rememberPagerState(initialPage = selectedTab, pageCount = { LibraryTab.entries.size })
+    val favoritesGridState = rememberLazyStaggeredGridState()
+    val historyListState = rememberLazyListState()
+    val downloadsGridState = rememberLazyStaggeredGridState()
+
+    // UI-audit R15: the re-tap scrolls whichever page the pager is
+    // showing — favorites, history or downloads.
+    LaunchedEffect(reselectSignal) {
+        reselectSignal?.ticks
+            ?.filter { it.isFor(LibraryDestination.route) }
+            ?.collect {
+                when (pagerState.settledPage) {
+                    LibraryTab.FAVORITES.ordinal -> favoritesGridState.animateScrollToItem(0)
+                    LibraryTab.HISTORY.ordinal -> historyListState.animateScrollToItem(0)
+                    LibraryTab.DOWNLOADS.ordinal -> downloadsGridState.animateScrollToItem(0)
+                }
+            }
+    }
 
     // A tap on the bar moves the pager (animated); a swipe that settles
     // is a selection like any tap — the bar and the pages can never
@@ -116,99 +145,114 @@ fun LibraryScreen(
         }
     }
 
-    Column(
+    // UI-audit R14: the window width both library grids size their columns
+    // by — the setting is exact on a phone; wider windows add cells.
+    BoxWithConstraints(
         modifier =
             modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(start = 20.dp, top = 12.dp, end = 8.dp, bottom = 4.dp),
+        val gridWidth = maxWidth
+        Column(
+            modifier = Modifier.fillMaxSize(),
         ) {
-            Text(
-                text = stringResource(R.string.library_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
-            )
-            if (tab == LibraryTab.HISTORY && state.hasHistory) {
-                IconButton(onClick = { showClearDialog = true }) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteSweep,
-                        contentDescription = stringResource(R.string.library_clear_history),
-                    )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(start = 20.dp, top = 12.dp, end = 8.dp, bottom = 4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.library_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                if (tab == LibraryTab.HISTORY && state.hasHistory) {
+                    IconButton(onClick = { showClearDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteSweep,
+                            contentDescription = stringResource(R.string.library_clear_history),
+                        )
+                    }
                 }
             }
-        }
 
-        PillTabRow(
-            tabs =
-                listOf(
-                    stringResource(R.string.library_tab_favorites),
-                    stringResource(R.string.library_tab_history),
-                    stringResource(R.string.library_tab_downloads),
-                ),
-            selectedIndex = selectedTab,
-            pageFraction = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-            onSelect = { selectedTab = it },
-        )
+            PillTabRow(
+                tabs =
+                    listOf(
+                        stringResource(R.string.library_tab_favorites),
+                        stringResource(R.string.library_tab_history),
+                        stringResource(R.string.library_tab_downloads),
+                    ),
+                selectedIndex = selectedTab,
+                pageFraction = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+                onSelect = { selectedTab = it },
+            )
 
-        HorizontalPager(
-            state = pagerState,
-            beyondViewportPageCount = 1,
-            modifier = Modifier.fillMaxSize(),
-        ) { page ->
-            when (LibraryTab.entries[page]) {
-                LibraryTab.FAVORITES ->
-                    if (state.hasFavorites) {
-                        FavoritesGrid(
-                            state = state,
-                            onWallpaperClick = onWallpaperClick,
-                            onRemove = viewModel::removeFromFavorites,
-                        )
-                    } else {
-                        LibraryEmpty(
-                            icon = Icons.Rounded.Favorite,
-                            titleRes = R.string.library_empty_favorites_title,
-                            bodyRes = R.string.library_empty_favorites_body,
-                            actionLabelRes = R.string.library_empty_browse_action,
-                            onAction = onBrowseWallpapers,
-                        )
-                    }
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 1,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                when (LibraryTab.entries[page]) {
+                    LibraryTab.FAVORITES ->
+                        if (state.hasFavorites) {
+                            FavoritesGrid(
+                                state = state,
+                                gridState = favoritesGridState,
+                                gridWidth = gridWidth,
+                                onWallpaperClick = onWallpaperClick,
+                                onRemove = viewModel::removeFromFavorites,
+                            )
+                        } else {
+                            LibraryEmpty(
+                                icon = Icons.Rounded.Favorite,
+                                titleRes = R.string.library_empty_favorites_title,
+                                bodyRes = R.string.library_empty_favorites_body,
+                                actionLabelRes = R.string.library_empty_browse_action,
+                                onAction = onBrowseWallpapers,
+                            )
+                        }
 
-                LibraryTab.HISTORY ->
-                    if (state.hasHistory) {
-                        HistoryList(history = state.history, onWallpaperClick = onWallpaperClick)
-                    } else {
-                        LibraryEmpty(
-                            icon = Icons.Rounded.HistoryEdu,
-                            titleRes = R.string.library_empty_history_title,
-                            bodyRes = R.string.library_empty_history_body,
-                            actionLabelRes = R.string.library_empty_browse_action,
-                            onAction = onBrowseWallpapers,
-                        )
-                    }
+                    LibraryTab.HISTORY ->
+                        if (state.hasHistory) {
+                            HistoryList(
+                                history = state.history,
+                                listState = historyListState,
+                                onWallpaperClick = onWallpaperClick,
+                            )
+                        } else {
+                            LibraryEmpty(
+                                icon = Icons.Rounded.HistoryEdu,
+                                titleRes = R.string.library_empty_history_title,
+                                bodyRes = R.string.library_empty_history_body,
+                                actionLabelRes = R.string.library_empty_browse_action,
+                                onAction = onBrowseWallpapers,
+                            )
+                        }
 
-                LibraryTab.DOWNLOADS ->
-                    if (state.hasDownloads) {
-                        DownloadsGrid(
-                            state = state,
-                            onWallpaperClick = onWallpaperClick,
-                            onToggleFavorite = viewModel::toggleFavorite,
-                        )
-                    } else {
-                        LibraryEmpty(
-                            icon = Icons.Rounded.Download,
-                            titleRes = R.string.library_empty_downloads_title,
-                            bodyRes = R.string.library_empty_downloads_body,
-                            actionLabelRes = R.string.library_empty_browse_action,
-                            onAction = onBrowseWallpapers,
-                        )
-                    }
+                    LibraryTab.DOWNLOADS ->
+                        if (state.hasDownloads) {
+                            DownloadsGrid(
+                                state = state,
+                                gridState = downloadsGridState,
+                                gridWidth = gridWidth,
+                                onWallpaperClick = onWallpaperClick,
+                                onToggleFavorite = viewModel::toggleFavorite,
+                            )
+                        } else {
+                            LibraryEmpty(
+                                icon = Icons.Rounded.Download,
+                                titleRes = R.string.library_empty_downloads_title,
+                                bodyRes = R.string.library_empty_downloads_body,
+                                actionLabelRes = R.string.library_empty_browse_action,
+                                onAction = onBrowseWallpapers,
+                            )
+                        }
+                }
             }
         }
     }
@@ -238,16 +282,21 @@ fun LibraryScreen(
 @Composable
 private fun FavoritesGrid(
     state: LibraryUiState,
+    gridState: LazyStaggeredGridState,
+    gridWidth: Dp,
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
     onRemove: (Wallpaper) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val wallpapers = remember(state.favorites) { state.favorites.map { it.wallpaper } }
     LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Fixed(state.gridColumns),
+        // UI-audit R14: adaptive — the density setting, exact on a phone,
+        // gaining columns on wider windows.
+        columns = StaggeredGridCells.Fixed(AdaptiveGridColumns.columnsFor(gridWidth, state.gridColumns)),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalItemSpacing = 12.dp,
+        state = gridState,
         modifier = modifier.fillMaxSize().testTag("library:favorites"),
     ) {
         items(
@@ -301,6 +350,8 @@ private fun FavoritesGrid(
 @Composable
 private fun DownloadsGrid(
     state: LibraryUiState,
+    gridState: LazyStaggeredGridState,
+    gridWidth: Dp,
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
     onToggleFavorite: (Wallpaper) -> Unit,
     modifier: Modifier = Modifier,
@@ -311,10 +362,12 @@ private fun DownloadsGrid(
             state.favorites.map { "${it.wallpaper.providerId}:${it.wallpaper.id}" }.toSet()
         }
     LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Fixed(state.gridColumns),
+        // UI-audit R14: adaptive — same rule as the favorites grid.
+        columns = StaggeredGridCells.Fixed(AdaptiveGridColumns.columnsFor(gridWidth, state.gridColumns)),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalItemSpacing = 12.dp,
+        state = gridState,
         modifier = modifier.fillMaxSize().testTag("library:downloads"),
     ) {
         items(
@@ -363,11 +416,13 @@ private fun DownloadsGrid(
 @Composable
 private fun HistoryList(
     history: List<HistoryEntry>,
+    listState: LazyListState,
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val wallpapers = remember(history) { history.map { it.wallpaper } }
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
         modifier = modifier.fillMaxSize().testTag("library:history"),
     ) {

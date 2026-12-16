@@ -30,7 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.cloudimage.core.designsystem.AdaptiveGridColumns
 import com.cloudimage.core.designsystem.CloudimageLoadingPlaceholder
 import com.cloudimage.core.designsystem.GridFooter
 import com.cloudimage.core.designsystem.PillTabRow
@@ -61,6 +63,10 @@ internal fun SectionsHome(
     recentlyApplied: List<Wallpaper>,
     tabs: List<HomeTab>,
     selectedTab: HomeTab?,
+    // UI-audit R14: the density setting reaches the home grids at last —
+    // the pages kept a hardcoded two columns regardless of the preference.
+    gridColumns: Int,
+    gridWidth: Dp,
     onTabSelected: (String) -> Unit,
     activeGridState: MutableState<LazyStaggeredGridState?>,
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
@@ -121,6 +127,8 @@ internal fun SectionsHome(
             if (tab.key == RECENTLY_APPLIED_TAB_KEY) {
                 RecentlyAppliedGrid(
                     wallpapers = recentlyApplied,
+                    gridColumns = gridColumns,
+                    gridWidth = gridWidth,
                     isCurrentPage = isCurrentPage,
                     activeGridState = activeGridState,
                     onWallpaperClick = onWallpaperClick,
@@ -133,6 +141,8 @@ internal fun SectionsHome(
                 val section = sections.firstOrNull { it.key == tab.key } ?: return@HorizontalPager
                 SectionTabGrid(
                     section = section,
+                    gridColumns = gridColumns,
+                    gridWidth = gridWidth,
                     isCurrentPage = isCurrentPage,
                     activeGridState = activeGridState,
                     onWallpaperClick = onWallpaperClick,
@@ -156,6 +166,8 @@ internal fun SectionsHome(
 @Composable
 private fun RecentlyAppliedGrid(
     wallpapers: List<Wallpaper>,
+    gridColumns: Int,
+    gridWidth: Dp,
     isCurrentPage: Boolean,
     activeGridState: MutableState<LazyStaggeredGridState?>,
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
@@ -171,6 +183,8 @@ private fun RecentlyAppliedGrid(
 
     HomeStaggeredGrid(
         state = gridState,
+        gridColumns = gridColumns,
+        gridWidth = gridWidth,
         modifier = Modifier.testTag("browse:recently-applied"),
     ) {
         wallpaperItems(
@@ -192,6 +206,8 @@ private fun RecentlyAppliedGrid(
 @Composable
 private fun SectionTabGrid(
     section: BrowseSectionState,
+    gridColumns: Int,
+    gridWidth: Dp,
     isCurrentPage: Boolean,
     activeGridState: MutableState<LazyStaggeredGridState?>,
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
@@ -227,6 +243,8 @@ private fun SectionTabGrid(
 
     HomeStaggeredGrid(
         state = gridState,
+        gridColumns = gridColumns,
+        gridWidth = gridWidth,
         modifier = Modifier.testTag("browse:section-grid:${section.key}"),
     ) {
         if (section.isFirstLoading && section.wallpapers.isEmpty()) {
@@ -291,15 +309,21 @@ private fun SectionTabGrid(
     }
 }
 
-/** The two-column staggered grid both tab pages share. */
+/**
+ * The staggered grid both tab pages share. UI-audit R14: the columns are
+ * the user's setting made adaptive — the phone shows exactly what
+ * Settings chose, and a wider window adds cells of the same size.
+ */
 @Composable
 private fun HomeStaggeredGrid(
     state: LazyStaggeredGridState,
+    gridColumns: Int,
+    gridWidth: Dp,
     modifier: Modifier = Modifier,
     content: LazyStaggeredGridScope.() -> Unit,
 ) {
     LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Fixed(HOME_GRID_COLUMNS),
+        columns = StaggeredGridCells.Fixed(AdaptiveGridColumns.columnsFor(gridWidth, gridColumns)),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalItemSpacing = 12.dp,
@@ -378,4 +402,3 @@ private fun SectionGridFooter(
 
 private const val GRID_PREFETCH_BUFFER = 8
 private const val PLACEHOLDER_COUNT = 8
-private const val HOME_GRID_COLUMNS = 2

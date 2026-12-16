@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -90,10 +91,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cloudimage.core.data.navigation.TabReselectionSignal
+import com.cloudimage.core.designsystem.AdaptiveGridColumns
 import com.cloudimage.core.designsystem.CategorySidebar
 import com.cloudimage.core.designsystem.CategorySidebarEntry
 import com.cloudimage.core.designsystem.CategorySidebarHandle
@@ -102,6 +106,7 @@ import com.cloudimage.core.designsystem.GridFooter
 import com.cloudimage.core.designsystem.WallpaperCard
 import com.cloudimage.core.designsystem.WallpaperCardActions
 import com.cloudimage.core.model.Wallpaper
+import kotlinx.coroutines.flow.filter
 
 /**
  * The home feed (v1.0.9): a stack of titled section carousels per CloudStream's
@@ -119,6 +124,9 @@ fun BrowseScreen(
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
     onOpenExtensions: () -> Unit,
     onOpenSite: (String) -> Unit,
+    // UI-audit R15: a re-tap of the Browse tab scrolls the visible list
+    // (grid, section tab or album page) back to its top.
+    reselectSignal: TabReselectionSignal? = null,
     modifier: Modifier = Modifier,
     viewModel: BrowseViewModel = hiltViewModel(),
 ) {
@@ -191,13 +199,30 @@ fun BrowseScreen(
     // A fresh feed (source switch, retry) starts with the FAB extended.
     LaunchedEffect(state.selectedSourceId) { fabExpanded = true }
 
-    Box(
+    // UI-audit R15: a re-tap of the Browse tab scrolls the visible list
+    // home — the grid, or whichever section/album page is showing (the
+    // home grids publish their state through [homeGridState]).
+    LaunchedEffect(reselectSignal, state.mode) {
+        reselectSignal?.ticks
+            ?.filter { it.isFor(BrowseDestination.route) }
+            ?.collect {
+                val target = if (state.mode == BrowseMode.GRID) gridState else homeGridState.value
+                target?.animateScrollToItem(0)
+            }
+    }
+
+    BoxWithConstraints(
         modifier =
             modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .statusBarsPadding(),
     ) {
+        // UI-audit R14: the window width every grid on this screen uses to
+        // size its columns — the user's setting is exact at the 360 dp
+        // reference phone; wider windows add reference cells (capped at 8)
+        // instead of stretching one card across the screen.
+        val gridWidth = maxWidth
         Column(modifier = Modifier.fillMaxSize()) {
             SearchBarRow(
                 searchText = state.searchText,
@@ -247,6 +272,7 @@ fun BrowseScreen(
                         scope = state.albumScope,
                         content = state.albumContent,
                         gridColumns = state.gridColumns,
+                        gridWidth = gridWidth,
                         onAlbumClick = viewModel::onAlbumSelected,
                         onWallpaperClick = onWallpaperClick,
                         onBack = { viewModel.onAlbumBack() },
@@ -264,6 +290,8 @@ fun BrowseScreen(
                         recentlyApplied = state.recentlyApplied,
                         tabs = state.homeTabs,
                         selectedTab = state.selectedHomeTab,
+                        gridColumns = state.gridColumns,
+                        gridWidth = gridWidth,
                         onTabSelected = viewModel::onHomeTabSelected,
                         activeGridState = homeGridState,
                         onWallpaperClick = onWallpaperClick,
@@ -297,6 +325,7 @@ fun BrowseScreen(
                     BrowseGrid(
                         state = state,
                         gridState = gridState,
+                        gridWidth = gridWidth,
                         onWallpaperClick = onWallpaperClick,
                         onLoadMore = viewModel::loadMore,
                         onOpenSite = onOpenSite,
@@ -902,6 +931,7 @@ private fun SourceSheetRow(
 private fun BrowseGrid(
     state: BrowseUiState,
     gridState: LazyStaggeredGridState,
+    gridWidth: Dp,
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
     onLoadMore: () -> Unit,
     onOpenSite: (String) -> Unit,
@@ -940,7 +970,10 @@ private fun BrowseGrid(
     val showProviderLabels = state.scopeSourceId == null && state.selectedSourceId == null
 
     LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Fixed(state.gridColumns),
+        // UI-audit R14: the density setting, adaptive — the phone count is
+        // the user's choice; a tablet or foldable adds columns at the same
+        // cell size instead of stretching the phone's two.
+        columns = StaggeredGridCells.Fixed(AdaptiveGridColumns.columnsFor(gridWidth, state.gridColumns)),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalItemSpacing = 12.dp,

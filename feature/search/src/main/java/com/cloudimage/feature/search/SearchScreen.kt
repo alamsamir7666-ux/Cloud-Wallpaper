@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,7 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
@@ -59,9 +62,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cloudimage.core.data.navigation.TabReselectionSignal
+import com.cloudimage.core.designsystem.AdaptiveGridColumns
 import com.cloudimage.core.designsystem.CloudimageErrorState
 import com.cloudimage.core.designsystem.GridFooter
 import com.cloudimage.core.designsystem.WallpaperCard
@@ -69,6 +75,7 @@ import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.core.search.ImageSearchError
 import com.cloudimage.core.search.SearchSizeTier
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 
 /**
  * The global image search (v1.2.0): a field, the whole web behind it.
@@ -86,6 +93,9 @@ fun SearchScreen(
     // UI-audit R08: a tag tapped in the viewer's info sheet lands here
     // as an already-committed search.
     initialQuery: String? = null,
+    // UI-audit R15: a re-tap of the Search tab scrolls the results (or
+    // the history list) back to its top.
+    reselectSignal: TabReselectionSignal? = null,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
@@ -93,6 +103,22 @@ fun SearchScreen(
     val focusManager = LocalFocusManager.current
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     val gridState = rememberLazyStaggeredGridState()
+    val historyState = rememberLazyListState()
+
+    // A re-tap of the Search tab: whichever list is showing goes home. The
+    // isIdle flag rides the key so the effect restarts when the screen
+    // flips between the history list and the results grid.
+    LaunchedEffect(reselectSignal, state.isIdle) {
+        reselectSignal?.ticks
+            ?.filter { it.isFor(SearchDestination.route) }
+            ?.collect {
+                if (state.isIdle) {
+                    historyState.animateScrollToItem(0)
+                } else {
+                    gridState.animateScrollToItem(0)
+                }
+            }
+    }
 
     // A deep-linked query (info-sheet tag) runs the moment the screen
     // composes, once — arriving with results beats arriving with a
@@ -101,13 +127,17 @@ fun SearchScreen(
         if (!initialQuery.isNullOrBlank()) viewModel.onSuggestionSelected(initialQuery)
     }
 
-    Box(
+    BoxWithConstraints(
         modifier =
             modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .statusBarsPadding(),
     ) {
+        // UI-audit R14: the window width the results grid sizes its columns
+        // by — the setting is exact on a phone, and wider windows add
+        // reference cells instead of stretching the cards.
+        val gridWidth = maxWidth
         Column(modifier = Modifier.fillMaxSize()) {
             SearchFieldRow(
                 text = state.query,
@@ -129,6 +159,7 @@ fun SearchScreen(
                 state.isIdle ->
                     IdleScreen(
                         history = state.history,
+                        historyState = historyState,
                         onHistorySelected = viewModel::onSuggestionSelected,
                         onClearHistory = { showClearHistoryDialog = true },
                     )
@@ -145,6 +176,7 @@ fun SearchScreen(
                     ResultsGrid(
                         state = state,
                         gridState = gridState,
+                        gridWidth = gridWidth,
                         onWallpaperClick = onWallpaperClick,
                         onLoadMore = viewModel::loadMore,
                     )
@@ -230,6 +262,7 @@ private fun SizeTierRow(
 @Composable
 private fun IdleScreen(
     history: List<String>,
+    historyState: LazyListState,
     onHistorySelected: (String) -> Unit,
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier,
@@ -263,6 +296,7 @@ private fun IdleScreen(
             }
         }
         LazyColumn(
+            state = historyState,
             contentPadding = PaddingValues(bottom = 24.dp),
             modifier =
                 Modifier
@@ -300,6 +334,7 @@ private fun IdleScreen(
 private fun ResultsGrid(
     state: SearchViewModel.SearchUiState,
     gridState: LazyStaggeredGridState,
+    gridWidth: Dp,
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
@@ -321,7 +356,9 @@ private fun ResultsGrid(
     }
 
     LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Fixed(state.gridColumns),
+        // UI-audit R14: adaptive — the density setting, exact at the 360 dp
+        // phone, gaining columns on wider windows.
+        columns = StaggeredGridCells.Fixed(AdaptiveGridColumns.columnsFor(gridWidth, state.gridColumns)),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalItemSpacing = 12.dp,

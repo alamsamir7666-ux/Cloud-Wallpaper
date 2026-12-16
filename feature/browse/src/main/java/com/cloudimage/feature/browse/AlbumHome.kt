@@ -31,8 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cloudimage.core.data.repository.SourceAlbum
+import com.cloudimage.core.designsystem.AdaptiveGridColumns
 import com.cloudimage.core.designsystem.AlbumCard
 import com.cloudimage.core.designsystem.CloudimageLoadingPlaceholder
 import com.cloudimage.core.designsystem.GridFooter
@@ -64,6 +66,9 @@ internal fun AlbumsHome(
     scope: AlbumScope,
     content: AlbumContentState,
     gridColumns: Int,
+    // UI-audit R14: the window width — both album grids size their columns
+    // adaptively from the setting now, like every other grid in the app.
+    gridWidth: Dp,
     onAlbumClick: (SourceAlbum) -> Unit,
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
     onBack: () -> Unit,
@@ -98,6 +103,8 @@ internal fun AlbumsHome(
             stateHolder.SaveableStateProvider(key = albumScopeStateKey(scope)) {
                 AlbumWallpaperGrid(
                     content = content,
+                    gridColumns = gridColumns,
+                    gridWidth = gridWidth,
                     onWallpaperClick = onWallpaperClick,
                     onRetry = onRetry,
                     onOpenSite = onOpenSite,
@@ -112,6 +119,7 @@ internal fun AlbumsHome(
                 AlbumGrid(
                     content = content,
                     gridColumns = gridColumns,
+                    gridWidth = gridWidth,
                     onAlbumClick = onAlbumClick,
                     onRetry = onRetry,
                     onOpenSite = onOpenSite,
@@ -206,13 +214,16 @@ private fun AlbumScopeBar(
 private fun AlbumGrid(
     content: AlbumContentState,
     gridColumns: Int,
+    gridWidth: Dp,
     onAlbumClick: (SourceAlbum) -> Unit,
     onRetry: () -> Unit,
     onOpenSite: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(gridColumns),
+        // UI-audit R14: the covers' grid goes adaptive — same rule, same
+        // cell size, as the wallpaper grids.
+        columns = GridCells.Fixed(AdaptiveGridColumns.columnsFor(gridWidth, gridColumns)),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -271,6 +282,8 @@ private fun AlbumGrid(
 @Composable
 private fun AlbumWallpaperGrid(
     content: AlbumContentState,
+    gridColumns: Int,
+    gridWidth: Dp,
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
     onRetry: () -> Unit,
     onOpenSite: (String) -> Unit,
@@ -282,7 +295,10 @@ private fun AlbumWallpaperGrid(
     modifier: Modifier = Modifier,
 ) {
     LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Fixed(ALBUM_GRID_COLUMNS),
+        // UI-audit R14: the album's wallpaper grid kept a hardcoded two
+        // columns while every other grid followed the setting — the same
+        // adaptive rule fixes it.
+        columns = StaggeredGridCells.Fixed(AdaptiveGridColumns.columnsFor(gridWidth, gridColumns)),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalItemSpacing = 12.dp,
@@ -387,5 +403,4 @@ private fun WallpaperCardPlaceholder(tall: Boolean) {
     CloudimageLoadingPlaceholder(tall = tall)
 }
 
-private const val ALBUM_GRID_COLUMNS = 2
 private const val ALBUM_PLACEHOLDER_COUNT = 8

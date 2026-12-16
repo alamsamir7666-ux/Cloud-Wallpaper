@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.HistoryEdu
@@ -85,6 +86,9 @@ fun SettingsScreen(
     // UI-audit R06: the data rows open the Library tab they count.
     onOpenFavorites: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
+    // UI-audit R15: Extensions' front door — the bar's fifth slot moved
+    // here, one push deep.
+    onOpenExtensions: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -195,6 +199,23 @@ fun SettingsScreen(
 
         item { SectionHeader(R.string.settings_section_updates) }
         item { UpdateCard(state = state, viewModel = viewModel) }
+
+        item { SectionHeader(R.string.settings_section_extensions) }
+        item {
+            LinkRow(
+                icon = Icons.Rounded.Extension,
+                titleRes = R.string.settings_extensions_title,
+                onOpen = onOpenExtensions,
+            )
+        }
+        item {
+            Text(
+                text = stringResource(R.string.settings_extensions_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 64.dp, end = 20.dp, top = 2.dp),
+            )
+        }
 
         item { SectionHeader(R.string.settings_section_about) }
         item {

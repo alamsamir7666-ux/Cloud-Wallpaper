@@ -5,12 +5,12 @@ import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.cloudimage.core.data.navigation.TabReselectionSignal
 import com.cloudimage.core.data.viewer.ViewerSession
 import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.feature.browse.BrowseScreen
@@ -35,11 +35,17 @@ import com.cloudimage.feature.settings.SettingsScreen
  * list and the tapped index in the [ViewerSession] (v1.0.23) right before
  * navigating, so the fullscreen viewer can page through it with sideways
  * swipes.
+ *
+ * UI-audit R15: the shell also hands the graph the
+ * [TabReselectionSignal], and each of the four bar destinations observes
+ * the ticks that name its own route — a re-tap on the bar scrolls the
+ * screen it is already showing back to its top.
  */
 @Composable
 fun CloudimageNavHost(
     navController: NavHostController,
     viewerSession: ViewerSession,
+    reselectionSignal: TabReselectionSignal,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -62,16 +68,15 @@ fun CloudimageNavHost(
                 onWallpaperClick = { wallpapers: List<Wallpaper>, index: Int ->
                     openWallpaper(wallpapers, index)
                 },
+                // UI-audit R15: the bar's re-tap lands here; Browse owns
+                // what "top" means for whichever grid or section tab is
+                // showing.
+                reselectSignal = reselectionSignal,
                 onOpenExtensions = {
-                    // Same navigation contract as the bottom bar, so the
-                    // browse tab's state survives the round trip.
-                    navController.navigate(TopLevelDestination.EXTENSIONS.route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
+                    // Same navigation contract the shell's other pushes use:
+                    // a plain navigate, so the browse tab's state survives
+                    // the round trip through the back stack.
+                    navController.navigate(TopLevelDestination.EXTENSIONS.route)
                 },
                 // The escape hatch's destination: a failed source's
                 // Cloudflare story carries the site URL (v1.2.19), and
@@ -86,6 +91,7 @@ fun CloudimageNavHost(
                 onWallpaperClick = { wallpapers: List<Wallpaper>, index: Int ->
                     openWallpaper(wallpapers, index)
                 },
+                reselectSignal = reselectionSignal,
                 // UI-audit R03: an empty library hands the user back to
                 // the feed — the start destination, so the stack unwinds
                 // to it instead of stacking a second copy.
@@ -119,6 +125,7 @@ fun CloudimageNavHost(
                 onWallpaperClick = { wallpapers: List<Wallpaper>, index: Int ->
                     openWallpaper(wallpapers, index)
                 },
+                reselectSignal = reselectionSignal,
                 initialTab = tab,
             )
         }
@@ -127,6 +134,7 @@ fun CloudimageNavHost(
                 onWallpaperClick = { wallpapers: List<Wallpaper>, index: Int ->
                     openWallpaper(wallpapers, index)
                 },
+                reselectSignal = reselectionSignal,
             )
         }
         // UI-audit R08: a tag tapped in the viewer's info sheet lands
@@ -150,6 +158,9 @@ fun CloudimageNavHost(
         }
         composable(TopLevelDestination.EXTENSIONS.route) {
             ExtensionsScreen(
+                // UI-audit R15: Extensions is a pushed screen now — the
+                // system back and the toolbar's arrow both pop.
+                onBack = { navController.popBackStack() },
                 onOpenRepo = { repo ->
                     navController.navigate(ExtensionsDestination.createRepoRoute(repo.id))
                 },
@@ -214,6 +225,11 @@ fun CloudimageNavHost(
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                     }
+                },
+                // UI-audit R15: Extensions' new front door — the bar's fifth
+                // slot became a Settings row, one push deep.
+                onOpenExtensions = {
+                    navController.navigate(TopLevelDestination.EXTENSIONS.route)
                 },
                 // UI-audit R06: the Favorites and History rows open the
                 // Library tab they count.

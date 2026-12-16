@@ -5,6 +5,10 @@
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_data">Your data</string>
     <string name="settings_section_updates">Updates</string>
+    <!-- UI-audit R15: Extensions' new front door — the bar's fifth slot. -->
+    <string name="settings_section_extensions">Extensions</string>
+    <string name="settings_extensions_title">Browse repositories</string>
+    <string name="settings_extensions_body">Add and manage wallpaper sources and repositories.</string>
     <string name="settings_section_about">About</string>
     <string name="settings_sfw_title">Safe content only</string>
     <string name="settings_sfw_body">Hide sketchy and NSFW results everywhere. Recommended.</string>
