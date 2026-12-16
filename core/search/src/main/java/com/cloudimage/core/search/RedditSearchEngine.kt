@@ -290,9 +290,7 @@ class RedditSearchEngine(
                     if (parsed != null) {
                         storeChain(key, parsed.after, wide = true)
                         val siteResults =
-                            parsed.imagePosts.filter {
-                                filters.sizeTier.matches(it.width, it.height)
-                            }
+                            parsed.imagePosts.filter { postPasses(it, filters) }
                         return@withContext ImageSearchResult.Success(
                             page =
                                 ImageSearchPage(
@@ -311,12 +309,22 @@ class RedditSearchEngine(
             ImageSearchResult.Success(
                 page =
                     ImageSearchPage(
-                        results = listing.imagePosts.filter { filters.sizeTier.matches(it.width, it.height) },
+                        results = listing.imagePosts.filter { postPasses(it, filters) },
                         hasMore = !listing.after.isNullOrEmpty(),
                         page = page,
                     ),
             )
         }
+
+    /**
+     * UI-audit R16: one predicate for both engine filters — the size tier
+     * and the new aspect tier. `and` with the aspect first so the cheap
+     * ratio check (already computed on the model) gates the size check.
+     */
+    private fun postPasses(
+        post: Wallpaper,
+        filters: GlobalSearchFilters,
+    ): Boolean = filters.aspect.matches(post.aspectRatio) && filters.sizeTier.matches(post.width, post.height)
 
     /**
      * Serializes Reddit calls with spacing — the stampede of a

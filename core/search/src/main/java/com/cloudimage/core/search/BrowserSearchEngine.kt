@@ -182,7 +182,11 @@ class BrowserSearchEngine(
                 .filter { !it.isCrawlerBounceUrl() }
                 .distinctBy { it.originalUrl }
                 .map { it.toWallpaper(base) }
-                .filter { filters.sizeTier.matches(it.width, it.height) }
+                // UI-audit R16: the aspect tier sits beside the size tier
+                // — the "results match the shape of the screen" half of
+                // the recommendation, verified with the same honesty rule
+                // (an unknown ratio never passes a real tier).
+                .filter { filters.aspect.matches(it.aspectRatio) && filters.sizeTier.matches(it.width, it.height) }
                 .toList()
         return ImageSearchResult.Success(
             page =

@@ -63,7 +63,45 @@ enum class SearchSizeTier(
 data class GlobalSearchFilters(
     val sizeTier: SearchSizeTier = SearchSizeTier.ANY,
     val safeSearch: Boolean = true,
+    /**
+     * UI-audit R16: the shape filter — which orientation's results this
+     * search wants. [SearchAspect.ANY] keeps the pre-R16 behaviour for
+     * every caller that passes no filter.
+     */
+    val aspect: SearchAspect = SearchAspect.ANY,
 )
+
+/**
+ * UI-audit R16: the orientation a search result must have — the "results
+ * match the shape of the screen" half of the recommendation. A wallpaper
+ * app is used portrait-first, and a landscape photo fits a phone's home
+ * screen only as a thin letterboxed strip, so the shape is a first-class
+ * filter next to the size, not a detail buried in the results.
+ *
+ * Results whose aspect ratio is unknown NEVER pass a real tier: the same
+ * honesty rule as [SearchSizeTier.matches] — an app that guesses lies.
+ */
+enum class SearchAspect(
+    /** The inclusive aspect-ratio band; null for [ANY] (everything passes). */
+    val band: ClosedFloatingPointRange<Float>?,
+) {
+    ANY(null),
+    PORTRAIT(0.5f..0.999f),
+    SQUARE(1.0f..1.0f),
+    LANDSCAPE(1.001f..2.4f),
+    ;
+
+    /**
+     * Whether a result of this (possibly unknown) aspect ratio passes.
+     * [ANY] passes everything; a real tier verifies the ratio the same
+     * way the size tiers verify dimensions — unknown never passes.
+     */
+    fun matches(aspectRatio: Float?): Boolean {
+        val band = band ?: return true
+        if (aspectRatio == null || aspectRatio <= 0f) return false
+        return aspectRatio in band
+    }
+}
 
 /**
  * One page of engine results. [hasMore] comes from the RAW batch — an

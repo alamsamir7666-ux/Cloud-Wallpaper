@@ -1,13 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="search_hint">Search the whole web</string>
+    <string name="search_hint">Search wallpapers</string>
+    <string name="search_hint_sources">Search your sources</string>
     <string name="search_clear_query">Clear search</string>
+
+    <!-- UI-audit R16: the scope switch — one field, two engines. -->
+    <string name="search_scope_web">Web</string>
+    <string name="search_scope_sources">Sources</string>
+    <string name="search_scope_web_description">Search the whole web</string>
+    <string name="search_scope_sources_description">Search your installed sources</string>
 
     <string name="search_size_any">Any</string>
     <string name="search_size_hd">HD+</string>
     <string name="search_size_fhd">1080p+</string>
     <string name="search_size_qhd">2K+</string>
     <string name="search_size_uhd">4K+</string>
+
+    <!-- UI-audit R16: the aspect chips — the shape filter, beside the size tiers. -->
+    <string name="search_aspect_any">Any shape</string>
+    <string name="search_aspect_portrait">Portrait</string>
+    <string name="search_aspect_square">Square</string>
+    <string name="search_aspect_landscape">Landscape</string>
 
     <string name="search_history_title">Recent searches</string>
     <string name="search_history_clear">Clear search history</string>
@@ -18,8 +31,16 @@
 
     <string name="search_idle_title">Search the whole web</string>
     <string name="search_idle_message">Type anything — mountains, minimal, neon city — and preview or download any image on the internet as your next wallpaper.</string>
+    <!-- UI-audit R16: the SOURCES scope's own idle copy. -->
+    <string name="search_idle_sources_title">Search your sources</string>
+    <string name="search_idle_sources_message">Every installed source answers at once — the same search Browse uses, with its own history.</string>
+
+    <!-- UI-audit R16: F28's honest replacement for the blank spinner —
+         the old results say they are being replaced, not forgotten. -->
+    <string name="search_reloading_message">New results are on their way</string>
 
     <string name="search_slow_hint">Still searching — the whole web can take 10\u201330 seconds</string>
+    <string name="search_slow_hint_sources">Still searching — your sources can take a few seconds</string>
 
     <string name="search_empty_title">Nothing found</string>
     <string name="search_empty_message">No images matched this search. Try different words, or relax the size filter.</string>

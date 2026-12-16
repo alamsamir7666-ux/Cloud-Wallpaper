@@ -515,7 +515,8 @@ class BrowseViewModel
                     if (wasPrompting && !selectedNeedsApiKey()) restartFeed()
                 }.launchIn(viewModelScope)
 
-            userPreferencesRepository.searchHistory
+            userPreferencesRepository
+                .searchHistory(UserPreferencesRepository.SearchScope.SOURCES)
                 .onEach { history -> _state.update { it.copy(history = history) } }
                 .launchIn(viewModelScope)
 
@@ -698,7 +699,11 @@ class BrowseViewModel
         /** Explicit commits only — IME submit, suggestion tap, history tap. */
         private fun recordSearch(text: String) {
             if (text.isBlank()) return
-            viewModelScope.launch { userPreferencesRepository.addSearchQuery(text) }
+            // UI-audit R16: the browse search records into the SOURCES
+            // ledger — its own history, never the web field's (F30).
+            viewModelScope.launch {
+                userPreferencesRepository.addSearchQuery(text, UserPreferencesRepository.SearchScope.SOURCES)
+            }
         }
 
         /** The field gained or lost the keyboard focus — drives the search panel. */
@@ -721,7 +726,10 @@ class BrowseViewModel
 
         /** Clears the stored search history (behind the confirm dialog). */
         fun onClearHistory() {
-            viewModelScope.launch { userPreferencesRepository.clearSearchHistory() }
+            // UI-audit R16: the browse panel clears its own scope's ledger.
+            viewModelScope.launch {
+                userPreferencesRepository.clearSearchHistory(UserPreferencesRepository.SearchScope.SOURCES)
+            }
         }
 
         /** The failure chip's retry: re-runs the merged search under the committed query. */

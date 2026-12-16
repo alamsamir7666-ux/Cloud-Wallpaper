@@ -52,6 +52,16 @@ private object PreferencesKeys {
     // field is single-line so a query can never contain the separator.
     val SEARCH_HISTORY = stringPreferencesKey("search_history")
 
+    // UI-audit R16: one history per search scope. The browse tab's
+    // source search reads SOURCES, the Search tab's web engine reads WEB.
+    // The v1.0.9 key above IS the web scope's — a scope split that
+    // migrated existing installs would have deleted a year of history,
+    // so the original key stays the web ledger and only the sources
+    // scope gets a new one. Same newline-joined format: recency is the
+    // order, and the single-line field keeps a query from ever
+    // containing the separator.
+    val SOURCES_SEARCH_HISTORY = stringPreferencesKey("sources_search_history")
+
     // Per-extension enable/disable (v1.0.9 Part 3). An id in the set is
     // disabled — everything else (including never-seen ids) is enabled.
     val DISABLED_SOURCES = stringSetPreferencesKey("disabled_source_ids")
@@ -169,58 +179,131 @@ class UserPreferencesRepository
             }
         }
 
-        // ---- Search history (v1.0.9) ----
+    // ---- Search history (v1.0.9; scope split in UI-audit R16) ----
 
-        /**
-         * Past committed searches, most recent first, at
-         * [SEARCH_HISTORY_LIMIT] entries. Blank entries never appear.
-         */
-        val searchHistory: Flow<List<String>> =
-            dataStore.data
-                .catch { exception ->
-                    if (exception is IOException) {
-                        emit(emptyPreferences())
-                    } else {
-                        throw exception
-                    }
-                }.map { prefs ->
-                    prefs[PreferencesKeys.SEARCH_HISTORY]
-                        ?.split('\n')
-                        ?.filter { it.isNotBlank() }
-                        .orEmpty()
+    /**
+     * UI-audit R16: one search ledger per scope. The pre-R16 single
+     * history is now the WEB scope's ledger (same stored key), so an
+     * existing install keeps everything it ever searched on the Search
+     * tab; the SOURCES scope starts empty — a term searched inside a
+     * source was never what the web field should suggest, and the other
+     * way round (F30).
+     */
+    enum class SearchScope {
+        /** The Search tab's global web image engine. */
+        WEB,
+
+        /** The browse tab's search-inside-your-sources. */
+        SOURCES,
+    }
+
+    /**
+     * Past committed searches, most recent first, at
+     * [SEARCH_HISTORY_LIMIT] entries. Blank entries never appear.
+     */
+    val searchHistory: Flow<List<String>> = searchHistory(SearchScope.WEB)
+
+    /** The scoped ledger the two search models each call home (R16). */
+    fun searchHistory(scope: SearchScope): Flow<List<String>> =
+        when (scope) {
+            SearchScope.WEB -> webSearchHistory
+            SearchScope.SOURCES -> sourcesHistory
+        }
+
+    private val webSearchHistory: Flow<List<String>> =
+        dataStore.data
+            .catch { exception ->
+                if (exception is IOException) {
+                    emit(emptyPreferences())
+                } else {
+                    throw exception
                 }
-
-        /**
-         * Records one committed search: moved to the front, deduplicated,
-         * capped. Recording only happens on explicit commits (IME submit,
-         * suggestion or history tap) — never per keystroke, so the history
-         * reads as searches the user chose, not prefixes they typed past.
-         */
-        suspend fun addSearchQuery(query: String) {
-            val normalized =
-                query
-                    .trim()
-                    .replace('\n', ' ')
-                    .replace(WHITESPACE, " ")
-                    .take(MAX_QUERY_LENGTH)
-            if (normalized.isEmpty()) return
-            dataStore.edit { prefs ->
-                val current =
-                    prefs[PreferencesKeys.SEARCH_HISTORY]
-                        ?.split('\n')
-                        ?.filter { it.isNotBlank() }
-                        .orEmpty()
-                prefs[PreferencesKeys.SEARCH_HISTORY] =
-                    (listOf(normalized) + current.filter { it != normalized })
-                        .take(SEARCH_HISTORY_LIMIT)
-                        .joinToString(separator = "\n")
+            }.map { prefs ->
+                prefs[PreferencesKeys.SEARCH_HISTORY]
+                    ?.split('\n')
+                    ?.filter { it.isNotBlank() }
+                    .orEmpty()
             }
-        }
 
-        /** Clears every stored search. */
-        suspend fun clearSearchHistory() {
-            dataStore.edit { it.remove(PreferencesKeys.SEARCH_HISTORY) }
+    /** The sources scope's ledger — same format, same discipline, its own key. */
+    private val sourcesHistory: Flow<List<String>> =
+        dataStore.data
+            .catch { exception ->
+                if (exception is IOException) {
+                    emit(emptyPreferences())
+                } else {
+                    throw exception
+                }
+            }.map { prefs ->
+                prefs[PreferencesKeys.SOURCES_SEARCH_HISTORY]
+                    ?.split('\n')
+                    ?.filter { it.isNotBlank() }
+                    .orEmpty()
+            }
+
+    /**
+     * Records one committed search into [scope]'s ledger: moved to the
+     * front, deduplicated, capped. Recording only happens on explicit
+     * commits (IME submit, suggestion or history tap) — never per
+     * keystroke, so the history reads as searches the user chose, not
+     * prefixes they typed past.
+     */
+    suspend fun addSearchQuery(
+        query: String,
+        scope: SearchScope = SearchScope.WEB,
+    ) {
+        val normalized =
+            query
+                .trim()
+                .replace('\n', ' ')
+                .replace(WHITESPACE, " ")
+                .take(MAX_QUERY_LENGTH)
+        if (normalized.isEmpty()) return
+        when (scope) {
+            SearchScope.WEB -> addToWebHistory(normalized)
+            SearchScope.SOURCES -> addToSourcesHistory(normalized)
         }
+    }
+
+    private suspend fun addToWebHistory(normalized: String) {
+        dataStore.edit { prefs ->
+            val current =
+                prefs[PreferencesKeys.SEARCH_HISTORY]
+                    ?.split('\n')
+                    ?.filter { it.isNotBlank() }
+                    .orEmpty()
+            prefs[PreferencesKeys.SEARCH_HISTORY] =
+                (listOf(normalized) + current.filter { it != normalized })
+                    .take(SEARCH_HISTORY_LIMIT)
+                    .joinToString(separator = "\n")
+        }
+    }
+
+    private suspend fun addToSourcesHistory(normalized: String) {
+        dataStore.edit { prefs ->
+            val current =
+                prefs[PreferencesKeys.SOURCES_SEARCH_HISTORY]
+                    ?.split('\n')
+                    ?.filter { it.isNotBlank() }
+                    .orEmpty()
+            prefs[PreferencesKeys.SOURCES_SEARCH_HISTORY] =
+                (listOf(normalized) + current.filter { it != normalized })
+                    .take(SEARCH_HISTORY_LIMIT)
+                    .joinToString(separator = "\n")
+        }
+    }
+
+    /** Clears one scope's stored searches; [clearSearchHistory] clears the web's. */
+    suspend fun clearSearchHistory(scope: SearchScope = SearchScope.WEB) {
+        dataStore.edit {
+            it.remove(
+                when (scope) {
+                    SearchScope.WEB -> PreferencesKeys.SEARCH_HISTORY
+                    SearchScope.SOURCES -> PreferencesKeys.SOURCES_SEARCH_HISTORY
+                },
+            )
+        }
+    }
 
         // ---- Per-extension enable/disable (v1.0.9 Part 3) ----
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -34,7 +35,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.ImageNotSupported
-import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -43,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,6 +60,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -73,18 +77,20 @@ import com.cloudimage.core.designsystem.GridFooter
 import com.cloudimage.core.designsystem.WallpaperCard
 import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.core.search.ImageSearchError
+import com.cloudimage.core.search.SearchAspect
 import com.cloudimage.core.search.SearchSizeTier
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 
 /**
- * The global image search (v1.2.0): a field, the whole web behind it.
+ * UI-audit R16 — one search, two engines behind it.
  *
- * Google-Images-shaped: a search bar over a staggered grid of results —
- * each card naming the site it came from — with a size-tier chip row,
- * infinite scroll, and the shared search history on the idle screen.
- * Tapping a result hands the whole result list to the fullscreen viewer,
- * so preview, download, apply and share behave exactly like every other
+ * A field with a scope switch (WEB / SOURCES), the aspect chip row
+ * beside the size tiers, history per scope, and results that stay: a
+ * new run of the same scope keeps the old grid on screen under a
+ * "reloading" flag instead of the blank spinner F28 measured. Tapping a
+ * result hands the whole result list to the fullscreen viewer, so
+ * preview, download, apply and share behave exactly like every other
  * wallpaper in the app.
  */
 @Composable
@@ -142,6 +148,14 @@ fun SearchScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             SearchFieldRow(
                 text = state.query,
+                hint =
+                    stringResource(
+                        if (state.scope == SearchViewModel.SearchScope.WEB) {
+                            R.string.search_hint
+                        } else {
+                            R.string.search_hint_sources
+                        },
+                    ),
                 onTextChange = viewModel::onQueryChange,
                 onSubmit = {
                     viewModel.onSearchSubmit()
@@ -149,16 +163,35 @@ fun SearchScreen(
                 },
             )
 
-            SizeTierRow(
-                selected = state.sizeTier,
-                onSelect = viewModel::onSizeTierSelected,
+            // UI-audit R16: the scope switch — the same field, pointed at
+            // the web or at the installed sources.
+            ScopeSwitchRow(
+                selected = state.scope,
+                onSelect = viewModel::onScopeSelected,
             )
 
+            // R16: the aspect chips — both scopes verify the shape. The
+            // size tiers stay WEB-only: the sources' hosts have no such
+            // vocabulary, and a chip that lied would break the one model
+            // the audit unified.
+            AspectTierRow(
+                selected = state.aspect,
+                onSelect = viewModel::onAspectSelected,
+            )
+
+            if (state.scope == SearchViewModel.SearchScope.WEB) {
+                SizeTierRow(
+                    selected = state.sizeTier,
+                    onSelect = viewModel::onSizeTierSelected,
+                )
+            }
+
             when {
-                state.isFirstLoading -> FullScreenLoading()
+                state.isFirstLoading && state.results.isEmpty() -> FullScreenLoading(scope = state.scope)
 
                 state.isIdle ->
                     IdleScreen(
+                        scope = state.scope,
                         history = state.history,
                         historyState = historyState,
                         onHistorySelected = viewModel::onSuggestionSelected,
@@ -199,6 +232,7 @@ fun SearchScreen(
 @Composable
 private fun SearchFieldRow(
     text: String,
+    hint: String,
     onTextChange: (String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
@@ -206,7 +240,7 @@ private fun SearchFieldRow(
     OutlinedTextField(
         value = text,
         onValueChange = onTextChange,
-        placeholder = { Text(stringResource(R.string.search_hint)) },
+        placeholder = { Text(hint) },
         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
         trailingIcon = {
             if (text.isNotEmpty()) {
@@ -231,8 +265,94 @@ private fun SearchFieldRow(
 }
 
 /**
- * The size-tier chip row — the one filter a wallpaper app cannot live
- * without. Picking a tier re-runs the active search immediately.
+ * UI-audit R16: the scope switch. Two full-width slots (48 dp minimum
+ * height each, the house touch size), never a dropdown — a switch the
+ * user can see both states of is a model they can hold in one glance.
+ */
+@Composable
+private fun ScopeSwitchRow(
+    selected: SearchViewModel.SearchScope,
+    onSelect: (SearchViewModel.SearchScope) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        ScopeChip(
+            selected = selected == SearchViewModel.SearchScope.WEB,
+            label = stringResource(R.string.search_scope_web),
+            description = stringResource(R.string.search_scope_web_description),
+            icon = Icons.Rounded.Language,
+            onClick = { onSelect(SearchViewModel.SearchScope.WEB) },
+            modifier = Modifier.weight(1f).testTag("search:scope-web"),
+        )
+        ScopeChip(
+            selected = selected == SearchViewModel.SearchScope.SOURCES,
+            label = stringResource(R.string.search_scope_sources),
+            description = stringResource(R.string.search_scope_sources_description),
+            icon = Icons.Rounded.Search,
+            onClick = { onSelect(SearchViewModel.SearchScope.SOURCES) },
+            modifier = Modifier.weight(1f).testTag("search:scope-sources"),
+        )
+    }
+}
+
+@Composable
+private fun ScopeChip(
+    selected: Boolean,
+    label: String,
+    description: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        label = { Text(label) },
+        modifier =
+            modifier
+                .heightIn(min = 48.dp)
+                .semantics { contentDescription = description },
+    )
+}
+
+/**
+ * UI-audit R16: the aspect chip row — the shape filter the audit put
+ * beside the size tiers ("results that match the shape of the screen").
+ */
+@Composable
+private fun AspectTierRow(
+    selected: SearchAspect,
+    onSelect: (SearchAspect) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        SearchAspect.entries.forEach { aspect ->
+            FilterChip(
+                selected = aspect == selected,
+                onClick = { onSelect(aspect) },
+                label = { Text(stringResource(aspect.labelRes())) },
+            )
+        }
+    }
+}
+
+/**
+ * The size-tier chip row — the web engine's own filter. Picking a tier
+ * re-runs the active search immediately.
  */
 @Composable
 private fun SizeTierRow(
@@ -262,6 +382,7 @@ private fun SizeTierRow(
 /** The idle screen: history when there is any, an invitation when there is none. */
 @Composable
 private fun IdleScreen(
+    scope: SearchViewModel.SearchScope,
     history: List<String>,
     historyState: LazyListState,
     onHistorySelected: (String) -> Unit,
@@ -270,9 +391,23 @@ private fun IdleScreen(
 ) {
     if (history.isEmpty()) {
         MessagePane(
-            icon = Icons.Rounded.Public,
-            title = stringResource(R.string.search_idle_title),
-            message = stringResource(R.string.search_idle_message),
+            icon = if (scope == SearchViewModel.SearchScope.WEB) Icons.Rounded.Language else Icons.Rounded.Search,
+            title =
+                stringResource(
+                    if (scope == SearchViewModel.SearchScope.WEB) {
+                        R.string.search_idle_title
+                    } else {
+                        R.string.search_idle_sources_title
+                    },
+                ),
+            message =
+                stringResource(
+                    if (scope == SearchViewModel.SearchScope.WEB) {
+                        R.string.search_idle_message
+                    } else {
+                        R.string.search_idle_sources_message
+                    },
+                ),
             modifier = modifier,
         )
         return
@@ -334,7 +469,7 @@ private fun IdleScreen(
 @Composable
 private fun ResultsGrid(
     state: SearchViewModel.SearchUiState,
-    gridState: LazyStaggeredGridState,
+    gridState: androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState,
     gridWidth: Dp,
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
     onLoadMore: () -> Unit,
@@ -356,43 +491,70 @@ private fun ResultsGrid(
         if (closeToTheEnd) onLoadMore()
     }
 
-    LazyVerticalStaggeredGrid(
-        // UI-audit R14: adaptive — the density setting, exact at the 360 dp
-        // phone, gaining columns on wider windows.
-        columns = StaggeredGridCells.Fixed(AdaptiveGridColumns.columnsFor(gridWidth, state.gridColumns)),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalItemSpacing = 12.dp,
-        state = gridState,
-        modifier =
-            modifier
-                .fillMaxSize()
-                .testTag("search:grid"),
-    ) {
-        items(
-            count = state.results.size,
-            key = { index -> "${state.results[index].providerId}:${state.results[index].id}" },
-        ) { index ->
-            val wallpaper = state.results[index]
-            WallpaperCard(
-                wallpaper = wallpaper,
-                onClick = { onWallpaperClick(state.results, index) },
-                // Google-Images-style provenance: every card names the site it
-                // came from, so the grid reads as the web, not as one source.
-                providerLabel = wallpaper.title,
-                // Google-Images-style dimensions: the true pixel size a card
-                // could state — unknown sizes stay silent rather than guess.
-                dimensionLabel = wallpaper.dimensionsLabel(),
-            )
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyVerticalStaggeredGrid(
+            // UI-audit R14: adaptive — the density setting, exact at the 360 dp
+            // phone, gaining columns on wider windows.
+            columns = StaggeredGridCells.Fixed(AdaptiveGridColumns.columnsFor(gridWidth, state.gridColumns)),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalItemSpacing = 12.dp,
+            state = gridState,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .testTag("search:grid"),
+        ) {
+            items(
+                count = state.results.size,
+                key = { index -> "${state.results[index].providerId}:${state.results[index].id}" },
+            ) { index ->
+                val wallpaper = state.results[index]
+                WallpaperCard(
+                    wallpaper = wallpaper,
+                    onClick = { onWallpaperClick(state.results, index) },
+                    // Google-Images-style provenance: every card names the site it
+                    // came from, so the grid reads as the web, not as one source.
+                    providerLabel = wallpaper.title,
+                    // Google-Images-style dimensions: the true pixel size a card
+                    // could state — unknown sizes stay silent rather than guess.
+                    dimensionLabel = wallpaper.dimensionsLabel(),
+                )
+            }
+
+            if (state.isLoadingMore || (state.error != null && state.results.isNotEmpty())) {
+                item(span = StaggeredGridItemSpan.FullLine, key = "footer") {
+                    SearchGridFooter(
+                        isLoadingMore = state.isLoadingMore,
+                        error = state.error,
+                        onRetry = onLoadMore,
+                    )
+                }
+            }
         }
 
-        if (state.isLoadingMore || (state.error != null && state.results.isNotEmpty())) {
-            item(span = StaggeredGridItemSpan.FullLine, key = "footer") {
-                SearchGridFooter(
-                    isLoadingMore = state.isLoadingMore,
-                    error = state.error,
-                    onRetry = onLoadMore,
-                )
+        // R16 "results that stay" (F28): while a new query replaces the
+        // kept grid, a small centered flag says so — never the blank
+        // full-screen spinner the audit measured between runs.
+        if (state.isReloadingWithResults) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                shadowElevation = 4.dp,
+                modifier = Modifier.align(Alignment.Center),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text(
+                        text = stringResource(R.string.search_reloading_message),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
             }
         }
     }
@@ -400,10 +562,10 @@ private fun ResultsGrid(
 
 /**
  * UI-audit R12: the results grid's footer is the shared
- * [GridFooter] in this module's
- * words; the raw error detail is gone from the UI (F21). Search has no
- * end-of-list line — its pages stop when results run out mid-query —
- * so [endReached] is always false and that branch never renders.
+ * [GridFooter] in this module's words; the raw error detail is
+ * gone from the UI (F21). Search has no end-of-list line — its pages
+ * stop when results run out mid-query — so [endReached] is always
+ * false and that branch never renders.
  */
 @Composable
 private fun SearchGridFooter(
@@ -425,10 +587,15 @@ private fun SearchGridFooter(
 }
 
 @Composable
-private fun FullScreenLoading(modifier: Modifier = Modifier) {
+private fun FullScreenLoading(
+    scope: SearchViewModel.SearchScope,
+    modifier: Modifier = Modifier,
+) {
     // The backend's real searches routinely take tens of seconds, and a
     // silent spinner reads as broken long before then. After eight
-    // seconds, say so — the reference app's lesson, kept.
+    // seconds, say so — the reference app's lesson, kept. The sources
+    // scope gets its own sentence: its engines are local and fast, and
+    // "10–30 seconds" would be a lie about them.
     var showSlowHint by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(SLOW_HINT_DELAY_MS)
@@ -440,7 +607,14 @@ private fun FullScreenLoading(modifier: Modifier = Modifier) {
             if (showSlowHint) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = stringResource(R.string.search_slow_hint),
+                    text =
+                        stringResource(
+                            if (scope == SearchViewModel.SearchScope.WEB) {
+                                R.string.search_slow_hint
+                            } else {
+                                R.string.search_slow_hint_sources
+                            },
+                        ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -454,7 +628,7 @@ private fun FullScreenLoading(modifier: Modifier = Modifier) {
 /**
  * UI-audit R12: the shared [CloudimageErrorState]; the raw error detail
  * is gone from the UI (F21) and the slow-search hint stays where it
- * was (in the loading state below).
+ * was (in the loading state above).
  */
 @Composable
 private fun FullScreenError(
@@ -554,6 +728,15 @@ private fun SearchSizeTier.labelRes(): Int =
         SearchSizeTier.FHD -> R.string.search_size_fhd
         SearchSizeTier.QHD -> R.string.search_size_qhd
         SearchSizeTier.UHD -> R.string.search_size_uhd
+    }
+
+@Composable
+private fun SearchAspect.labelRes(): Int =
+    when (this) {
+        SearchAspect.ANY -> R.string.search_aspect_any
+        SearchAspect.PORTRAIT -> R.string.search_aspect_portrait
+        SearchAspect.SQUARE -> R.string.search_aspect_square
+        SearchAspect.LANDSCAPE -> R.string.search_aspect_landscape
     }
 
 private const val PREFETCH_BUFFER = 8
