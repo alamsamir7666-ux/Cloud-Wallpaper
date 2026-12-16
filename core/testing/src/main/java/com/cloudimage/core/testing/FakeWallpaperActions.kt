@@ -5,6 +5,7 @@ import com.cloudimage.core.data.repository.ApplyTarget
 import com.cloudimage.core.data.repository.SaveResult
 import com.cloudimage.core.data.repository.WallpaperApplier
 import com.cloudimage.core.data.repository.WallpaperSaver
+import com.cloudimage.core.model.CropRect
 import com.cloudimage.core.model.Wallpaper
 import kotlinx.coroutines.CompletableDeferred
 
@@ -17,15 +18,17 @@ import kotlinx.coroutines.CompletableDeferred
  * re-entrancy guards can be asserted deterministically.
  */
 class FakeWallpaperApplier : WallpaperApplier {
-    val calls = mutableListOf<Pair<Wallpaper, ApplyTarget>>()
+    /** UI-audit R18: the third element is the crop hint (null = whole image). */
+    val calls = mutableListOf<Triple<Wallpaper, ApplyTarget, CropRect?>>()
     var result: ApplyResult = ApplyResult.Success
     var gate: CompletableDeferred<Unit>? = null
 
     override suspend fun apply(
         wallpaper: Wallpaper,
         target: ApplyTarget,
+        cropHint: CropRect?,
     ): ApplyResult {
-        calls += wallpaper to target
+        calls += Triple(wallpaper, target, cropHint)
         gate?.await()
         return result
     }

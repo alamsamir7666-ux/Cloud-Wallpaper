@@ -81,4 +81,10 @@
     <string name="detail_size_original_hint">Full resolution</string>
     <string name="detail_size_scaled_hint">Server-resized JPEG</string>
     <string name="detail_size_estimate">~%1$s</string>
+
+    <!-- UI-audit R18: the crop preview before applying. -->
+    <string name="detail_crop_title">Position the wallpaper</string>
+    <string name="detail_crop_hint">Drag the picture inside the frame — exactly what lands on your screen is what you see.</string>
+    <string name="detail_crop_apply">Set wallpaper</string>
+    <string name="detail_crop_full_image">Whole picture</string>
 </resources>

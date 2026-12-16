@@ -629,6 +629,20 @@ class DetailViewModelTest {
         }
 
     @Test
+    fun applyCarriesTheCropHintToTheApplier() =
+        runTest {
+            // UI-audit R18: the region the crop preview chose rides the
+            // apply call, and a hint-less apply still passes null.
+            val viewModel = createViewModel(DetailDestination.encode(wallpaper))
+            val crop = com.cloudimage.core.model.CropRect(left = 0f, top = 0.1f, right = 1f, bottom = 0.9f)
+
+            viewModel.onApply(ApplyTarget.HOME, crop)
+            advanceUntilIdle()
+
+            assertEquals(listOf(Triple(wallpaper, ApplyTarget.HOME, crop)), applier.calls)
+        }
+
+    @Test
     fun applySuccessRecordsAppliedHistoryAndEmitsEvent() =
         runTest {
             val viewModel = createViewModel(DetailDestination.encode(wallpaper))
@@ -642,7 +656,7 @@ class DetailViewModelTest {
                     listOf(HistoryAction.VIEWED, HistoryAction.APPLIED),
                     history.entries.map { it.action },
                 )
-                assertEquals(listOf(wallpaper to ApplyTarget.BOTH), applier.calls)
+                assertEquals(listOf(Triple(wallpaper, ApplyTarget.BOTH, null)), applier.calls)
                 assertEquals(DetailEvent.WallpaperApplied, awaitItem())
             }
         }
@@ -676,11 +690,11 @@ class DetailViewModelTest {
             assertEquals(OperationState.Running, viewModel.state.value.applyOp)
 
             viewModel.onApply(ApplyTarget.LOCK)
-            assertEquals(listOf(wallpaper to ApplyTarget.HOME), applier.calls)
+            assertEquals(listOf(Triple(wallpaper, ApplyTarget.HOME, null)), applier.calls)
 
             applier.gate?.complete(Unit)
             advanceUntilIdle()
-            assertEquals(listOf(wallpaper to ApplyTarget.HOME), applier.calls)
+            assertEquals(listOf(Triple(wallpaper, ApplyTarget.HOME, null)), applier.calls)
         }
 
     @Test

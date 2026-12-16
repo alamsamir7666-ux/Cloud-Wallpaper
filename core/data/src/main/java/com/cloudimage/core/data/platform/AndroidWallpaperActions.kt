@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -17,6 +18,7 @@ import com.cloudimage.core.data.repository.SaveError
 import com.cloudimage.core.data.repository.SaveResult
 import com.cloudimage.core.data.repository.WallpaperApplier
 import com.cloudimage.core.data.repository.WallpaperSaver
+import com.cloudimage.core.model.CropRect
 import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.core.model.savedFileName
 import com.cloudimage.core.model.savedMimeType
@@ -41,6 +43,10 @@ fun interface SystemWallpaperSetter {
     /**
      * Sets [bitmap] as the wallpaper for [target].
      *
+     * UI-audit R18: [cropHint] is the visible region the user chose in
+     * the crop preview, in the bitmap's own pixel space — null (or a
+     * full-image rect) is the pre-R18 "no crop" contract.
+     *
      * @throws IllegalArgumentException when the device does not support the target
      * @throws SecurityException when the app is not allowed to set that target
      * @throws IOException on system-level write failures
@@ -48,6 +54,7 @@ fun interface SystemWallpaperSetter {
     fun set(
         bitmap: Bitmap,
         target: ApplyTarget,
+        cropHint: Rect? = null,
     )
 }
 
@@ -61,9 +68,15 @@ class WallpaperManagerSetter
         override fun set(
             bitmap: Bitmap,
             target: ApplyTarget,
+            cropHint: Rect?,
         ) {
             val manager = WallpaperManager.getInstance(context)
-            manager.setBitmap(bitmap, null, true, target.toManagerFlags())
+            // UI-audit R18: the crop hint the preview chose — the
+            // four-argument overload's visibleCropHint, the API the apply
+            // path has called with null since v1.0. The argument is the
+            // rectangular sub-region of the full image that should be
+            // displayed; a null or full-image rect means the whole bitmap.
+            manager.setBitmap(bitmap, cropHint, true, target.toManagerFlags())
         }
     }
 
@@ -110,6 +123,7 @@ class AndroidWallpaperApplier
         override suspend fun apply(
             wallpaper: Wallpaper,
             target: ApplyTarget,
+            cropHint: CropRect?,
         ): ApplyResult =
             withContext(Dispatchers.IO) {
                 when (val response = httpClient.download(wallpaper.fullUrl)) {
@@ -120,7 +134,7 @@ class AndroidWallpaperApplier
                             ApplyResult.Failure(ApplyError.DECODE)
                         } else {
                             try {
-                                setter.set(bitmap, target)
+                                setter.set(bitmap, target, cropHint?.toPixelSpace(bitmap))
                                 ApplyResult.Success
                             } catch (e: IllegalArgumentException) {
                                 ApplyResult.Failure(ApplyError.UNSUPPORTED)
@@ -133,6 +147,25 @@ class AndroidWallpaperApplier
                     }
                 }
             }
+
+    /**
+     * UI-audit R18: the normalized crop rect mapped into the bitmap's
+     * own pixel space — what WallpaperManager's visibleCropHint argument
+     * documents: "the rectangular sub-region of the full image that
+     * should be displayed". Null when the hint covers the whole image
+     * (null and FULL are the same "no crop" contract the pre-R18 apply
+     * always sent).
+     */
+    private fun CropRect.toPixelSpace(bitmap: Bitmap): Rect? {
+        if (isFullImage) return null
+        return Rect(
+            (left * bitmap.width).toInt().coerceIn(0, bitmap.width),
+            (top * bitmap.height).toInt().coerceIn(0, bitmap.height),
+            (right * bitmap.width).toInt().coerceIn(0, bitmap.width),
+            (bottom * bitmap.height).toInt().coerceIn(0, bitmap.height),
+        )
+    }
+}
     }
 
 @VisibleForTesting

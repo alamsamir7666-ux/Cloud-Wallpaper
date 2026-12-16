@@ -72,9 +72,19 @@ sealed interface SaveResult {
  * full-resolution image, decode it and hand it to the system.
  */
 interface WallpaperApplier {
+    /**
+     * Applies [wallpaper] to [target].
+     *
+     * UI-audit R18: [cropHint] is the region of the image the user chose
+     * in the crop preview — null (the default, and the pre-R18 behaviour
+     * of every caller that passes nothing) applies the whole image. A
+     * full-image [com.cloudimage.core.model.CropRect] is equivalent to
+     * null: both hand the system the same "no crop" contract.
+     */
     suspend fun apply(
         wallpaper: Wallpaper,
         target: ApplyTarget,
+        cropHint: com.cloudimage.core.model.CropRect? = null,
     ): ApplyResult
 }
 

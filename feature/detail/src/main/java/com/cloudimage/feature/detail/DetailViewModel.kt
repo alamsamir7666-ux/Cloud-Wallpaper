@@ -17,6 +17,7 @@ import com.cloudimage.core.data.repository.WallpaperSaver
 import com.cloudimage.core.data.repository.WallpaperSources
 import com.cloudimage.core.data.viewer.ViewerSession
 import com.cloudimage.core.datastore.UserPreferencesRepository
+import com.cloudimage.core.model.CropRect
 import com.cloudimage.core.model.HistoryAction
 import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.core.model.WallpaperDetails
@@ -341,8 +342,17 @@ class DetailViewModel
                 }.launchIn(viewModelScope)
         }
 
-        /** Applies the wallpaper to the chosen target screen(s). */
-        fun onApply(target: ApplyTarget) {
+        /**
+         * Applies the wallpaper to the chosen target screen(s).
+         *
+         * UI-audit R18: [cropHint] is the region the user positioned in
+         * the crop preview — null (the remembered-target fast path, the
+         * rotator, every pre-R18 caller) applies the whole image.
+         */
+        fun onApply(
+            target: ApplyTarget,
+            cropHint: CropRect? = null,
+        ) {
             val wallpaper = _state.value.wallpaper ?: return
             if (_state.value.applyOp is OperationState.Running) return
             // UI-audit R09: every explicit pick becomes the remembered
@@ -350,7 +360,7 @@ class DetailViewModel
             viewModelScope.launch { userPreferencesRepository.setLastApplyTarget(target.name) }
             viewModelScope.launch {
                 _state.update { it.copy(applyOp = OperationState.Running) }
-                when (val result = applier.apply(wallpaper, target)) {
+                when (val result = applier.apply(wallpaper, target, cropHint)) {
                     is ApplyResult.Success -> {
                         _state.update { it.copy(applyOp = OperationState.Succeeded) }
                         historyRepository.record(wallpaper, HistoryAction.APPLIED)

@@ -20,6 +20,7 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -152,6 +153,45 @@ class AndroidWallpaperApplierTest {
         assertEquals(3, ApplyTarget.BOTH.toManagerFlags())
     }
 
+    // ---- UI-audit R18: the crop hint's pass-through contract ----
+
+    @Test
+    fun applyWithoutCropHintPassesNull() =
+        runTest {
+            server.enqueue(MockResponse().setBody("image-bytes"))
+
+            applier.apply(servedWallpaper(), ApplyTarget.HOME)
+
+            assertNull(setter.calls.single().third)
+        }
+
+    @Test
+    fun applyMapsCropHintIntoPixelSpace() =
+        runTest {
+            server.enqueue(MockResponse().setBody("image-bytes"))
+            decoder.result = Bitmap.createBitmap(1000, 500, Bitmap.Config.ARGB_8888)
+
+            // The left half of a 1000x500 image.
+            applier.apply(
+                servedWallpaper(),
+                ApplyTarget.HOME,
+                com.cloudimage.core.model.CropRect(left = 0f, top = 0f, right = 0.5f, bottom = 1f),
+            )
+
+            assertEquals(android.graphics.Rect(0, 0, 500, 500), setter.calls.single().third)
+        }
+
+    @Test
+    fun applyTreatsFullImageCropAsNoCrop() =
+        runTest {
+            server.enqueue(MockResponse().setBody("image-bytes"))
+            decoder.result = Bitmap.createBitmap(1000, 500, Bitmap.Config.ARGB_8888)
+
+            applier.apply(servedWallpaper(), ApplyTarget.HOME, com.cloudimage.core.model.CropRect.FULL)
+
+            assertNull(setter.calls.single().third)
+        }
+
     @Test
     fun galleryValuesCarryRelativePathAndPendingFlag() {
         val values = galleryContentValues(fileName = "wallhaven-e1abc2.png", mimeType = "image/png")
@@ -168,15 +208,17 @@ class AndroidWallpaperApplierTest {
     }
 
     private class RecordingSetter : SystemWallpaperSetter {
-        val calls = mutableListOf<Pair<Bitmap, ApplyTarget>>()
+        /** UI-audit R18: the third element is the pixel-space crop hint. */
+        val calls = mutableListOf<Triple<Bitmap, ApplyTarget, android.graphics.Rect?>>()
         var failure: Exception? = null
 
         override fun set(
             bitmap: Bitmap,
             target: ApplyTarget,
+            cropHint: android.graphics.Rect?,
         ) {
             failure?.let { throw it }
-            calls += bitmap to target
+            calls += Triple(bitmap, target, cropHint)
         }
     }
 }

@@ -16,16 +16,21 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -66,6 +71,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -84,6 +90,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -113,6 +120,8 @@ import coil.request.ImageRequest
 import com.cloudimage.core.data.repository.ApplyTarget
 import com.cloudimage.core.designsystem.PillTabRow
 import com.cloudimage.core.model.ContentRating
+import com.cloudimage.core.model.CropRect
+import com.cloudimage.core.model.CropRegionMath
 import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.core.model.WallpaperDetails
 import com.cloudimage.core.search.SearchSizeVariant
@@ -151,6 +160,11 @@ fun DetailScreen(
     var showTargetSheet by remember { mutableStateOf(false) }
     var showInfoSheet by remember { mutableStateOf(false) }
     var showSizeSheet by remember { mutableStateOf(false) }
+    // UI-audit R18: the crop preview sheet, and the position the user
+    // chose in it — handed to the apply when the target is picked so
+    // the crop survives the sheet-to-sheet handoff.
+    var showCropSheet by remember { mutableStateOf(false) }
+    var pendingCrop by remember { mutableStateOf<CropRect?>(null) }
     val wallpaper = state.wallpaper
 
     // UI-audit R10: the chrome is the guest, the picture the host. A tap
@@ -331,11 +345,14 @@ fun DetailScreen(
                     lastApplyTarget = state.lastApplyTarget,
                     onOpenInfo = { showInfoSheet = true },
                     onSetWallpaper = {
-                        // UI-audit R09: first use opens the sheet so a target
-                        // gets chosen; afterwards the button applies to the
-                        // remembered one without the detour.
-                        val target = state.lastApplyTarget
-                        if (target == null) showTargetSheet = true else viewModel.onApply(target)
+                        // UI-audit R18: Set previews the crop first — the
+                        // user positions the picture in a frame shaped like
+                        // the screen, and the chosen region becomes the
+                        // visibleCropHint. R09's remembered target lives on:
+                        // the sheet's primary button applies to it directly,
+                        // first use included (the sheet opens the target
+                        // sheet when no target is remembered).
+                        showCropSheet = true
                     },
                     onOpenTargetSheet = { showTargetSheet = true },
                     // A search result with honest smaller sizes to offer opens
@@ -366,11 +383,37 @@ fun DetailScreen(
         )
     }
 
+    if (showCropSheet && wallpaper != null) {
+        CropPreviewSheet(
+            wallpaper = wallpaper,
+            lastApplyTarget = state.lastApplyTarget,
+            onApply = { target, crop ->
+                showCropSheet = false
+                pendingCrop = null
+                viewModel.onApply(target, crop)
+            },
+            onOpenTargetSheet = { crop ->
+                // The positioned crop rides along: the target sheet's
+                // pick applies with it, so choosing a target from inside
+                // the preview keeps the position the user just made.
+                pendingCrop = crop
+                showTargetSheet = true
+            },
+            onDismiss = { showCropSheet = false },
+        )
+    }
     if (showTargetSheet && wallpaper != null) {
         TargetSheet(
             onPick = { target ->
                 showTargetSheet = false
-                viewModel.onApply(target)
+                if (showCropSheet) {
+                    // The crop preview is still open underneath — its
+                    // positioned region is the crop this apply uses.
+                    showCropSheet = false
+                    viewModel.onApply(target, pendingCrop)
+                } else {
+                    viewModel.onApply(target)
+                }
             },
             onDismiss = { showTargetSheet = false },
         )
@@ -1278,4 +1321,148 @@ private fun shareWallpaper(
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     context.startActivity(Intent.createChooser(intent, context.getString(R.string.detail_share_title)))
+}
+
+/**
+ * UI-audit R18: the crop preview before applying — the user positions the
+ * picture in a frame shaped like the phone's screen, and the visible
+ * region becomes the crop hint handed to the system. The geometry is the
+ * standard cropper contract (a fixed cover scale, drags clamped to the
+ * covering range — [CropRegionMath]), so what the frame shows is exactly
+ * what the home screen will show.
+ *
+ * The apply buttons re-use the remembered-target contract (R09): the
+ * primary button applies to the remembered target (or opens the target
+ * sheet when none exists yet), and the outlined one opens the sheet for
+ * an explicit pick.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CropPreviewSheet(
+    wallpaper: Wallpaper,
+    lastApplyTarget: ApplyTarget?,
+    onApply: (ApplyTarget, CropRect?) -> Unit,
+    onOpenTargetSheet: (CropRect?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    // The frame mirrors the physical screen's aspect — the shape the
+    // applied crop must fit.
+    val context = LocalContext.current
+    val frameAspect =
+        with(context.resources.displayMetrics) { widthPixels.toFloat() / heightPixels.toFloat() }
+    val imageAspect = (wallpaper.aspectRatio ?: 1.4f).coerceIn(0.4f, 3f)
+
+    var offsetX by remember { mutableStateOf(0f) }
+    var offsetY by remember { mutableStateOf(0f) }
+
+    val scale = CropRegionMath.coverScale(frameAspect, imageAspect)
+    val imageWidth = imageAspect * scale
+    val imageHeight = scale
+
+    // The crop the current position corresponds to — recomputed from the
+    // same clamped numbers the apply button reads, never a second source
+    // of truth.
+    val crop = CropRegionMath.toCropRect(frameAspect, imageAspect, offsetX, offsetY)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Text(
+            text = stringResource(R.string.detail_crop_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).testTag("detail:crop:title"),
+        )
+        Text(
+            text = stringResource(R.string.detail_crop_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+        )
+        Spacer(Modifier.height(12.dp))
+        BoxWithConstraints(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .aspectRatio(frameAspect)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    // The frame owns the gesture: the image inside only
+                    // renders, and clamping happens in frame fractions.
+                    .pointerInput(frameAspect, imageAspect) {
+                        detectDragGestures(
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                val fx = dragAmount.x / size.width.toFloat()
+                                val fy = dragAmount.y / size.height.toFloat()
+                                // The picture follows the finger; the clamp
+                                // pins it at the covering edge.
+                                offsetX = CropRegionMath.clampOffsetX(frameAspect, imageWidth, offsetX + fx)
+                                offsetY = CropRegionMath.clampOffsetY(imageHeight, offsetY + fy)
+                            },
+                        )
+                    }.testTag("detail:crop:frame"),
+        ) {
+            // The image, sized to exactly the cover dimensions and
+            // translated by the clamped offsets (fractions of the
+            // frame's own pixel size). requiredWidth/requiredHeight
+            // bypass the frame's constraints on purpose — a wide image
+            // must overflow so its middle can slide into view.
+            val frameWidthPx = constraints.maxWidth.toFloat()
+            val frameHeightPx = constraints.maxHeight.toFloat()
+            AsyncImage(
+                model = wallpaper.fullUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier =
+                    Modifier
+                        .align(Alignment.Center)
+                        .requiredWidth(maxWidth * (imageWidth / frameAspect))
+                        .requiredHeight(maxHeight * imageHeight)
+                        .graphicsLayer {
+                            translationX = offsetX * frameWidthPx
+                            translationY = offsetY * frameHeightPx
+                        },
+            )
+        }
+        Text(
+            text =
+                if (crop.isFullImage) {
+                    stringResource(R.string.detail_crop_full_image)
+                } else {
+                    "L ${(crop.left * 100).toInt()}%  T ${(crop.top * 100).toInt()}%  " +
+                        "R ${(100 - crop.right * 100).toInt()}%  B ${(100 - crop.bottom * 100).toInt()}%"
+                },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+        ) {
+            Button(
+                onClick = {
+                    val target = lastApplyTarget
+                    if (target == null) {
+                        onOpenTargetSheet(crop)
+                    } else {
+                        onApply(target, crop)
+                    }
+                },
+                // UI-audit R05: the sheet's main CTA never clips its label.
+                modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("detail:crop:apply"),
+            ) {
+                Text(stringResource(R.string.detail_crop_apply))
+            }
+            OutlinedButton(
+                onClick = { onOpenTargetSheet(crop) },
+                modifier = Modifier.heightIn(min = 52.dp).testTag("detail:crop:targets"),
+            ) {
+                Icon(Icons.Rounded.Apps, contentDescription = null)
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
 }
