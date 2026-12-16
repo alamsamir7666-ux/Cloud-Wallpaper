@@ -93,6 +93,7 @@ import kotlinx.coroutines.flow.filter
  * preview, download, apply and share behave exactly like every other
  * wallpaper in the app.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
@@ -186,6 +187,25 @@ fun SearchScreen(
                 )
             }
 
+            // UI-audit R17: pull-to-refresh — a pull on the results re-runs
+            // the active query (R16's keep-results discipline means the
+            // old grid stays on screen while the new one flies). The
+            // spin rides a local pull flag: isFirstLoading alone would
+            // spin the indicator on every fresh search too.
+            var pullRequested by remember { mutableStateOf(false) }
+            LaunchedEffect(state.isFirstLoading) {
+                if (!state.isFirstLoading) pullRequested = false
+            }
+            androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                isRefreshing = pullRequested && state.isFirstLoading,
+                onRefresh = {
+                    if (state.activeQuery != null) {
+                        pullRequested = true
+                        viewModel.onRetry()
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            ) {
             when {
                 state.isFirstLoading && state.results.isEmpty() -> FullScreenLoading(scope = state.scope)
 
@@ -214,6 +234,7 @@ fun SearchScreen(
                         onWallpaperClick = onWallpaperClick,
                         onLoadMore = viewModel::loadMore,
                     )
+            }
             }
         }
 
@@ -510,7 +531,10 @@ private fun ResultsGrid(
                 key = { index -> "${state.results[index].providerId}:${state.results[index].id}" },
             ) { index ->
                 val wallpaper = state.results[index]
+                // UI-audit R17: items glide to their place — new results
+                // land with a fade instead of popping the grid.
                 WallpaperCard(
+                    modifier = Modifier.animateItem(),
                     wallpaper = wallpaper,
                     onClick = { onWallpaperClick(state.results, index) },
                     // Google-Images-style provenance: every card names the site it

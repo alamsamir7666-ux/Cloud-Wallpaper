@@ -3,6 +3,7 @@ package com.cloudimage.app.navigation
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
@@ -12,6 +13,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.cloudimage.core.data.navigation.TabReselectionSignal
 import com.cloudimage.core.data.viewer.ViewerSession
+import com.cloudimage.core.designsystem.LocalNavAnimatedVisibilityScope
 import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.feature.browse.BrowseScreen
 import com.cloudimage.feature.browser.BrowserDestination
@@ -63,7 +65,7 @@ fun CloudimageNavHost(
         startDestination = TopLevelDestination.BROWSE.route,
         modifier = modifier,
     ) {
-        composable(TopLevelDestination.BROWSE.route) {
+        cloudimageComposable(TopLevelDestination.BROWSE.route) {
             BrowseScreen(
                 onWallpaperClick = { wallpapers: List<Wallpaper>, index: Int ->
                     openWallpaper(wallpapers, index)
@@ -86,7 +88,7 @@ fun CloudimageNavHost(
                 },
             )
         }
-        composable(TopLevelDestination.LIBRARY.route) {
+        cloudimageComposable(TopLevelDestination.LIBRARY.route) {
             LibraryScreen(
                 onWallpaperClick = { wallpapers: List<Wallpaper>, index: Int ->
                     openWallpaper(wallpapers, index)
@@ -106,7 +108,7 @@ fun CloudimageNavHost(
         // UI-audit R06: Settings' data rows open the Library tab they
         // count. A separate route from the top-level entry so the tab
         // argument never collides with the tab bar's own navigation.
-        composable(
+        cloudimageComposable(
             route = "${LibraryDestination.route}?tab={tab}",
             arguments =
                 listOf(
@@ -129,7 +131,7 @@ fun CloudimageNavHost(
                 initialTab = tab,
             )
         }
-        composable(TopLevelDestination.SEARCH.route) {
+        cloudimageComposable(TopLevelDestination.SEARCH.route) {
             SearchScreen(
                 onWallpaperClick = { wallpapers: List<Wallpaper>, index: Int ->
                     openWallpaper(wallpapers, index)
@@ -139,7 +141,7 @@ fun CloudimageNavHost(
         }
         // UI-audit R08: a tag tapped in the viewer's info sheet lands
         // here as an already-committed search.
-        composable(
+        cloudimageComposable(
             route = "${SearchDestination.route}?query={query}",
             arguments =
                 listOf(
@@ -156,7 +158,7 @@ fun CloudimageNavHost(
                 initialQuery = entry.arguments?.getString("query").orEmpty(),
             )
         }
-        composable(TopLevelDestination.EXTENSIONS.route) {
+        cloudimageComposable(TopLevelDestination.EXTENSIONS.route) {
             ExtensionsScreen(
                 // UI-audit R15: Extensions is a pushed screen now — the
                 // system back and the toolbar's arrow both pop.
@@ -169,7 +171,7 @@ fun CloudimageNavHost(
                 },
             )
         }
-        composable(
+        cloudimageComposable(
             route = ExtensionsDestination.repoRoute,
             arguments =
                 listOf(
@@ -187,7 +189,7 @@ fun CloudimageNavHost(
                 },
             )
         }
-        composable(
+        cloudimageComposable(
             route = ExtensionsDestination.bundleRoute,
             arguments =
                 listOf(
@@ -197,10 +199,10 @@ fun CloudimageNavHost(
         ) {
             BundleDetailScreen(onBack = { navController.popBackStack() })
         }
-        composable(ExtensionsDestination.installedRoute) {
+        cloudimageComposable(ExtensionsDestination.installedRoute) {
             InstalledExtensionsScreen(onBack = { navController.popBackStack() })
         }
-        composable(
+        cloudimageComposable(
             route = BrowserDestination.route,
             arguments =
                 listOf(
@@ -219,7 +221,7 @@ fun CloudimageNavHost(
                 onClosed = { navController.popBackStack() },
             )
         }
-        composable(TopLevelDestination.SETTINGS.route) {
+        cloudimageComposable(TopLevelDestination.SETTINGS.route) {
             SettingsScreen(
                 onOpenUrl = { url ->
                     runCatching {
@@ -242,7 +244,7 @@ fun CloudimageNavHost(
                 reselectSignal = reselectionSignal,
             )
         }
-        composable(
+        cloudimageComposable(
             route = DetailDestination.route,
             arguments =
                 listOf(
@@ -260,6 +262,32 @@ fun CloudimageNavHost(
                     navController.navigate("${SearchDestination.route}?query=${Uri.encode(tag)}")
                 },
             )
+        }
+    }
+}
+
+
+/**
+ * UI-audit R17: a NavHost destination that bridges the
+ * AnimatedVisibilityScope navigation-compose already provides inside
+ * every destination into the designsystem's
+ * [LocalNavAnimatedVisibilityScope] — the scope a card's shared element
+ * pairs with. Every destination in this graph routes through here so
+ * the bridge is one function, not twelve copies.
+ */
+fun androidx.navigation.NavGraphBuilder.cloudimageComposable(
+    route: String,
+    arguments: List<androidx.navigation.NavArgument> = emptyList(),
+    content: @Composable (androidx.navigation.NavBackStackEntry) -> Unit,
+) {
+    composable(
+        route = route,
+        arguments = arguments,
+    ) { entry ->
+        CompositionLocalProvider(
+            LocalNavAnimatedVisibilityScope provides androidx.navigation.compose.LocalAnimatedVisibilityScope.current,
+        ) {
+            content(entry)
         }
     }
 }

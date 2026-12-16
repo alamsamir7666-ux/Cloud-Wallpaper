@@ -25,6 +25,10 @@ class AndroidComposeConventionPlugin : Plugin<Project> {
                 add("implementation", platform(bom))
                 add("androidTestImplementation", platform(bom))
                 add("implementation", libs.findLibrary("androidx-compose-ui").get())
+                // UI-audit R17: SharedTransitionScope for the card->viewer
+                // shared element, and LazyStaggeredGridItemScope.animateItem
+                // lands here transitively with the BOM.
+                add("implementation", libs.findLibrary("androidx-compose-animation").get())
                 add("implementation", libs.findLibrary("androidx-compose-foundation").get())
                 add("implementation", libs.findLibrary("androidx-compose-material3").get())
                 add("implementation", libs.findLibrary("androidx-compose-material-icons-extended").get())

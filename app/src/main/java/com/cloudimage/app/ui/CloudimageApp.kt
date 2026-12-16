@@ -1,5 +1,7 @@
 package com.cloudimage.app.ui
 
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -7,6 +9,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -18,6 +21,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.cloudimage.app.navigation.CloudimageNavHost
 import com.cloudimage.app.navigation.TopLevelDestination
+import com.cloudimage.core.designsystem.LocalSharedTransitionScope
 
 /**
  * The app shell. UI-audit R15: the bar carries the four everyday
@@ -26,6 +30,7 @@ import com.cloudimage.app.navigation.TopLevelDestination
  * the gesture every list app has. Extensions left the bar for Settings
  * and Browse's own links; its route survives as a pushed destination.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun CloudimageApp(modifier: Modifier = Modifier) {
     val viewModel: AppViewModel = hiltViewModel()
@@ -36,6 +41,32 @@ fun CloudimageApp(modifier: Modifier = Modifier) {
     // not part of this set and never shows the bar.
     val topLevelRoutes = TopLevelDestination.barEntries.map { it.route }
 
+    // UI-audit R17: the one SharedTransitionScope the whole app shares —
+    // the card and the viewer page that animate into each other both
+    // resolve it through the CompositionLocal the designsystem owns.
+    // The content lambda's receiver IS the scope, so the provider hands
+    // it down from here, one level above everything that renders.
+    SharedTransitionScope {
+        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+            CloudimageAppScaffold(
+                navController = navController,
+                viewModel = viewModel,
+                currentDestination = currentDestination,
+                topLevelRoutes = topLevelRoutes,
+                modifier = modifier,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CloudimageAppScaffold(
+    navController: androidx.navigation.NavHostController,
+    viewModel: AppViewModel,
+    currentDestination: androidx.navigation.NavDestination?,
+    topLevelRoutes: List<String>,
+    modifier: Modifier = Modifier,
+) {
     Scaffold(
         modifier = modifier,
         bottomBar = {

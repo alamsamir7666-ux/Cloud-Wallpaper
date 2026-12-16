@@ -905,6 +905,20 @@ class BrowseViewModel
             viewModelScope.launch { favoritesRepository.toggleFavorite(wallpaper) }
         }
 
+        /**
+         * UI-audit R17: pull-to-refresh's entry — the feed restarts from
+         * scratch wherever it currently is (the merged grid, the sectioned
+         * home, the album UI), with the Cloudflare forgiveness an explicit
+         * human retry carries. The `isFirstLoading` restarts blank the
+         * visible feed, so the sheet below holds the old content until the
+         * fresh first page lands — R16's "results that stay" discipline,
+         * applied to browse.
+         */
+        fun onPullRefresh() {
+            cloudflareBypasser.forgiveFailures()
+            restartFeed()
+        }
+
         /** Retry from wherever the feed died: empty restarts, tail appends. */
         fun onRetry() {
             // v1.2.12: a Retry press is the user's explicit, human-paced

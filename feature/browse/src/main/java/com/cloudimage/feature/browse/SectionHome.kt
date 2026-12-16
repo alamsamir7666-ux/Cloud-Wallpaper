@@ -349,7 +349,10 @@ private fun LazyStaggeredGridScope.wallpaperItems(
         key = { index -> "${wallpapers[index].providerId}:${wallpapers[index].id}" },
     ) { index ->
         val wallpaper = wallpapers[index]
+        // UI-audit R17: items glide to their place — appended pages land
+        // with a fade instead of popping the row.
         WallpaperCard(
+            modifier = Modifier.animateItem(),
             wallpaper = wallpaper,
             onClick = { onWallpaperClick(wallpapers, index) },
             isFavorite = "${wallpaper.providerId}:${wallpaper.id}" in favoriteKeys,

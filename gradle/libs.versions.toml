@@ -38,6 +38,9 @@ androidx-navigation-compose = { module = "androidx.navigation:navigation-compose
 
 # Compose (versions come from the BOM)
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+# UI-audit R17: shared-element transitions (SharedTransitionScope) live in
+# the animation artifact.
+androidx-compose-animation = { module = "androidx.compose.animation:animation" }
 androidx-compose-foundation = { module = "androidx.compose.foundation:foundation" }
 androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
 androidx-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }

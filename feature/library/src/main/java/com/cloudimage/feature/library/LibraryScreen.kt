@@ -307,7 +307,7 @@ private fun FavoritesGrid(
             },
         ) { index ->
             val favorite = state.favorites[index]
-            Box {
+            Box(modifier = Modifier.animateItem()) {
                 WallpaperCard(
                     wallpaper = favorite.wallpaper,
                     onClick = { onWallpaperClick(wallpapers, index) },
@@ -379,7 +379,7 @@ private fun DownloadsGrid(
         ) { index ->
             val downloaded = state.downloads[index]
             val isFavorite = "${downloaded.wallpaper.providerId}:${downloaded.wallpaper.id}" in favoriteKeys
-            Box {
+            Box(modifier = Modifier.animateItem()) {
                 WallpaperCard(
                     wallpaper = downloaded.wallpaper,
                     onClick = { onWallpaperClick(wallpapers, index) },

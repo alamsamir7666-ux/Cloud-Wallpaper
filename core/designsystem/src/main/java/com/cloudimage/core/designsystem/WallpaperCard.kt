@@ -124,6 +124,14 @@ fun WallpaperCard(
             if (isDownloaded) append(stringResource(R.string.wallpaper_card_downloaded))
         }
 
+    // UI-audit R17: the card's picture is one half of the shared-element
+    // pair — when the shell has provided a SharedTransitionScope and this
+    // card sits inside a navigating destination, the picture grows from
+    // and shrinks into the viewer's page of the same wallpaper. No scope
+    // (previews, tests) means no modifier at all — the card renders
+    // exactly as before.
+    val sharedElementModifier = Modifier.sharedElementIfPossible(SharedElementKeys.forWallpaper(wallpaper))
+
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -146,10 +154,12 @@ fun WallpaperCard(
     ) {
         Box(
             modifier =
-                Modifier.fillMaxWidth().aspectRatio(
-                    wallpaper.aspectRatio?.coerceIn(minimumValue = 0.5f, maximumValue = 2.4f)
-                        ?: 1.4f,
-                ),
+                sharedElementModifier
+                    .fillMaxWidth()
+                    .aspectRatio(
+                        wallpaper.aspectRatio?.coerceIn(minimumValue = 0.5f, maximumValue = 2.4f)
+                            ?: 1.4f,
+                    ),
         ) {
             AsyncImage(
                 model =

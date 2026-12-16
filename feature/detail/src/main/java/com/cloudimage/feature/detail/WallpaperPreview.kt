@@ -61,6 +61,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.cloudimage.core.designsystem.SharedElementKeys
+import com.cloudimage.core.designsystem.sharedElementIfPossible
 import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.core.network.ImageProgressRegistry
 import kotlinx.coroutines.delay
@@ -316,7 +318,13 @@ internal fun WallpaperViewerPage(
                     Modifier
                         .fillMaxSize()
                         .offset { IntOffset(x = 0, y = motion.offsetY.floatValue.roundToInt()) }
-                        .graphicsLayer { alpha = motion.contentAlpha },
+                        .graphicsLayer { alpha = motion.contentAlpha }
+                        // UI-audit R17: the page's picture is the other
+                        // half of the shared-element pair — the same key
+                        // the tapped card carries, so the two animate into
+                        // each other across the navigation transition. A
+                        // no-op whenever the shell has provided no scopes.
+                        .sharedElementIfPossible(SharedElementKeys.forWallpaper(wallpaper)),
             ) {
                 // Blurred thumbnail backdrop: something rich fills the screen
                 // while (and only while) the original is on its way.

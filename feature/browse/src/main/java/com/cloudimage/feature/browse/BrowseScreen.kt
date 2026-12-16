@@ -119,6 +119,7 @@ import kotlinx.coroutines.flow.filter
  * of every installed one. Both the section list and the grid drive the
  * FAB's shrink-on-scroll / extend-on-scroll-up behavior.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun BrowseScreen(
     onWallpaperClick: (wallpapers: List<Wallpaper>, index: Int) -> Unit,
@@ -224,6 +225,22 @@ fun BrowseScreen(
         // reference phone; wider windows add reference cells (capped at 8)
         // instead of stretching one card across the screen.
         val gridWidth = maxWidth
+        // UI-audit R17: pull-to-refresh — "lists acknowledge refresh"
+        // (§8.4). The indicator spins only for a PULL: isFirstLoading is
+        // true for ordinary first loads too, so the spin rides a local
+        // user-pull flag that the load's completion clears.
+        var pullRequested by remember { mutableStateOf(false) }
+        LaunchedEffect(state.isFirstLoading) {
+            if (!state.isFirstLoading) pullRequested = false
+        }
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            isRefreshing = pullRequested && state.isFirstLoading,
+            onRefresh = {
+                pullRequested = true
+                viewModel.onPullRefresh()
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
         Column(modifier = Modifier.fillMaxSize()) {
             SearchBarRow(
                 searchText = state.searchText,
@@ -334,6 +351,7 @@ fun BrowseScreen(
                         onShareLink = { wallpaper -> shareWallpaperLink(context, wallpaper) },
                     )
             }
+        }
         }
 
         // The search panel (v1.0.9), CloudStream's search fragment condensed
@@ -989,7 +1007,10 @@ private fun BrowseGrid(
             // UI-audit R13: the card shows its own state (favourite heart,
             // downloaded check) and a long-press menu with the two actions
             // that never needed the viewer: favourite and share-the-link.
+            // UI-audit R17: items glide to their place — new results land
+            // with a fade instead of popping the grid.
             WallpaperCard(
+                modifier = Modifier.animateItem(),
                 wallpaper = wallpaper,
                 onClick = { onWallpaperClick(state.wallpapers, index) },
                 providerLabel =

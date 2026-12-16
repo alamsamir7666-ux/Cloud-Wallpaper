@@ -319,7 +319,10 @@ private fun AlbumWallpaperGrid(
                 },
             ) { index ->
                 val wallpaper = content.wallpapers[index]
+                // UI-audit R17: items glide to their place — appended pages
+                // land with a fade instead of popping the grid.
                 WallpaperCard(
+                    modifier = Modifier.animateItem(),
                     wallpaper = wallpaper,
                     onClick = { onWallpaperClick(content.wallpapers, index) },
                     isFavorite = "${wallpaper.providerId}:${wallpaper.id}" in favoriteKeys,
