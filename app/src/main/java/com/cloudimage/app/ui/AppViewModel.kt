@@ -70,7 +70,15 @@ class AppViewModel
             completeOnboarding(sfwOnly)
         }
 
-        /** Consumes the parked route; null when nothing was pending. */
-        fun takePendingRoute(): String? = _pendingRoute.getAndSet(null)
+        /**
+         * Consumes the parked route; null when nothing was pending. The
+         * read-then-clear pair is safe on the main thread (the only
+         * thread that ever calls this — the scaffold's first effect).
+         */
+        fun takePendingRoute(): String? {
+            val route = _pendingRoute.value
+            _pendingRoute.value = null
+            return route
+        }
     }
 

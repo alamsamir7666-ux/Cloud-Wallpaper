@@ -277,15 +277,19 @@ fun CloudimageNavHost(
  */
 fun androidx.navigation.NavGraphBuilder.cloudimageComposable(
     route: String,
-    arguments: List<androidx.navigation.NavArgument> = emptyList(),
+    arguments: List<androidx.navigation.NamedNavArgument> = emptyList(),
     content: @Composable (androidx.navigation.NavBackStackEntry) -> Unit,
 ) {
     composable(
         route = route,
         arguments = arguments,
     ) { entry ->
+        // The destination's own content receiver (AnimatedContentScope)
+        // IS an AnimatedVisibilityScope — the scope a shared element
+        // pairs with, bridged into the designsystem's local so cards and
+        // the viewer find each other without parameters.
         CompositionLocalProvider(
-            LocalNavAnimatedVisibilityScope provides androidx.navigation.compose.LocalAnimatedVisibilityScope.current,
+            LocalNavAnimatedVisibilityScope provides this,
         ) {
             content(entry)
         }
