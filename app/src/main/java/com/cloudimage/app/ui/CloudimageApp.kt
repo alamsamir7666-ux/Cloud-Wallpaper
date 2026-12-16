@@ -1,7 +1,8 @@
 package com.cloudimage.app.ui
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -44,9 +45,17 @@ fun CloudimageApp(modifier: Modifier = Modifier) {
     // UI-audit R17: the one SharedTransitionScope the whole app shares —
     // the card and the viewer page that animate into each other both
     // resolve it through the CompositionLocal the designsystem owns.
-    // The content lambda's receiver IS the scope, so the provider hands
-    // it down from here, one level above everything that renders.
-    SharedTransitionScope {
+    // v1.7.1: the bare SharedTransitionScope composable was the crash on
+    // every image open — it hands content a root modifier that anchors
+    // the whole transition (root coordinates + the overlay layer), and
+    // this shell never placed it on any layout, so the scope's root
+    // stayed null until the first key match (a card tap) made the
+    // runtime resolve bounds through it and requireNotNull threw
+    // "Uninitialized LayoutCoordinates". SharedTransitionLayout places
+    // that root modifier on the Box it creates itself — the documented
+    // contract for exactly this shape — and fillMaxSize keeps the
+    // shell's full-bleed geometry.
+    SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
             CloudimageAppScaffold(
                 navController = navController,
