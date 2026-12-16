@@ -553,16 +553,11 @@ class SearchViewModelTest {
         override suspend fun sections(sourceId: String?) =
             NetworkResult.Success(emptyList<SourceSection>())
 
-        override suspend fun details(wallpaper: Wallpaper) =
-            NetworkResult.Success(
-                WallpaperDetails(wallpaper = wallpaper),
-            )
+        override suspend fun details(wallpaper: Wallpaper) = NetworkResult.Success(WallpaperDetails(wallpaper = wallpaper))
 
-        override suspend fun categories(sourceId: String) =
-            NetworkResult.Success(emptyList<SourceCategory>())
+        override suspend fun categories(sourceId: String) = NetworkResult.Success(emptyList<SourceCategory>())
 
-        override suspend fun homeAlbums(sourceId: String) =
-            NetworkResult.Success(emptyList<SourceAlbum>())
+        override suspend fun homeAlbums(sourceId: String) = NetworkResult.Success(emptyList<SourceAlbum>())
 
         override suspend fun albums(
             sourceId: String,
