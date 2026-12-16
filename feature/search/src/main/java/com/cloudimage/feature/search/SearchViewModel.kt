@@ -232,10 +232,13 @@ class SearchViewModel
             nextPage = 1
             // R16 "results that stay" (F28): the previous results of THIS
             // scope stay on screen while the new query runs; only a scope
-            // switch or a first search clears the grid. The old batch keeps
-            // rendering under the "reloading" flag until the new one lands,
-            // and the first page that lands REPLACES it (appendPage) — the
-            // kept grid is a loading state, never part of the new answer.
+            // switch or a first search clears the grid. The run IS a load
+            // either way — isFirstLoading stays true so the grid shows the
+            // kept results under the "reloading" capsule (isReloading),
+            // the full-screen spinner only ever covers an empty grid, and
+            // the first page that lands REPLACES the kept batch
+            // (appendPage) — the kept grid is a loading state, never part
+            // of the new answer.
             val keepResults =
                 _state.value.results.isNotEmpty() && _state.value.resultsScope == _state.value.scope
             pendingFreshRun = keepResults
@@ -244,7 +247,7 @@ class SearchViewModel
                     activeQuery = query,
                     results = if (keepResults) it.results else emptyList(),
                     resultsScope = it.scope,
-                    isFirstLoading = !keepResults,
+                    isFirstLoading = true,
                     isLoadingMore = false,
                     hasMore = false,
                     error = null,

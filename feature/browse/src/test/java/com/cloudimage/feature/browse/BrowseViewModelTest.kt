@@ -1417,8 +1417,9 @@ class BrowseViewModelTest {
         runTest {
             val fake = FakeWallpaperSources()
             val preferences = newPreferences()
-            preferences.addSearchQuery("nature")
-            preferences.addSearchQuery("space")
+            // UI-audit R16: browse reads the SOURCES ledger now — seed it there.
+            preferences.addSearchQuery("nature", UserPreferencesRepository.SearchScope.SOURCES)
+            preferences.addSearchQuery("space", UserPreferencesRepository.SearchScope.SOURCES)
             fake.enqueueSearch(page(ids = listOf("a"), nextPage = null))
             val viewModel =
                 BrowseViewModel(
@@ -1445,7 +1446,8 @@ class BrowseViewModelTest {
         runTest {
             val fake = FakeWallpaperSources()
             val preferences = newPreferences()
-            preferences.addSearchQuery("nature")
+            // UI-audit R16: browse reads the SOURCES ledger now — seed it there.
+            preferences.addSearchQuery("nature", UserPreferencesRepository.SearchScope.SOURCES)
             fake.enqueueSearch(page(ids = listOf("a"), nextPage = null))
             val viewModel =
                 BrowseViewModel(

@@ -349,7 +349,12 @@ class SearchViewModelTest {
                     ImageSearchPage(results = listOf(result("a")), hasMore = false, page = page),
                 )
             }
+            // The SOURCES scope needs its engine to answer, or the
+            // run never lands anything to wait on.
             val sources = FakeSources()
+            sources.script = { _, _ ->
+                NetworkResult.Success(SearchOutcome(page = Page(wallpapers = listOf(sourceResult("s1")))))
+            }
             val preferences =
                 UserPreferencesRepository(
                     PreferenceDataStoreFactory.create(scope = backgroundScope) {
