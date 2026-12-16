@@ -40,7 +40,18 @@ fun CloudimageAppRoot(modifier: Modifier = Modifier) {
                 )
 
             !loaded.onboardingCompleted ->
-                OnboardingScreen(onDone = viewModel::completeOnboarding)
+                OnboardingScreen(
+                    onDone = viewModel::completeOnboarding,
+                    // UI-audit R19: the first-launch dead end's way out —
+                    // completes the flow and parks the Extensions route
+                    // for the scaffold this switch is about to compose.
+                    onAddSource = { sfwOnly ->
+                        viewModel.completeOnboardingOpeningRoute(
+                            sfwOnly,
+                            com.cloudimage.app.navigation.TopLevelDestination.EXTENSIONS.route,
+                        )
+                    },
+                )
 
             else -> CloudimageApp()
         }

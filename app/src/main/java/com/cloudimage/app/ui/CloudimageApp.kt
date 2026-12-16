@@ -7,6 +7,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -73,6 +74,15 @@ fun CloudimageApp(modifier: Modifier = Modifier) {
             }
         },
     ) { innerPadding ->
+        // UI-audit R19: onboarding's "Add a source" parks its route in the
+        // shell's ViewModel because the flow composes before any NavHost
+        // exists — the scaffold consumes it on its first composition and
+        // the user lands on Extensions, not on an empty Browse.
+        LaunchedEffect(Unit) {
+            viewModel.takePendingRoute()?.let { route ->
+                navController.navigate(route)
+            }
+        }
         CloudimageNavHost(
             navController = navController,
             viewerSession = viewModel.viewerSession,

@@ -7,12 +7,13 @@
     <string name="tab_extensions">Extensions</string>
     <string name="tab_settings">Settings</string>
     <string name="onboarding_welcome_body">Community wallpapers for your home screen.</string>
-    <string name="onboarding_feature_browse_title">Endless wallpapers</string>
-    <string name="onboarding_feature_browse_body">Browse community providers, search, and filter.</string>
-    <string name="onboarding_feature_apply_title">One tap away</string>
-    <string name="onboarding_feature_apply_body">Preview, download, or set as your wallpaper.</string>
-    <string name="onboarding_feature_extensions_title">Extensible</string>
-    <string name="onboarding_feature_extensions_body">Install more providers from the official repository.</string>
+    <!-- UI-audit R19: the one paragraph a first launch actually needs —
+         where content comes from, and that Browse starts empty until a
+         source is installed. The three feature rows died with it. -->
+    <string name="onboarding_sources_title">Wallpapers arrive through sources</string>
+    <string name="onboarding_sources_body">Cloudimage ships empty on purpose: content comes from community sources you install and enable yourself. Until one is added, Browse has nothing to show — add your first source now, or jump in and add one later.</string>
+    <string name="onboarding_add_source">Add a source</string>
+    <string name="onboarding_add_source_body">Opens Extensions, where the official repository and community repos live.</string>
     <string name="onboarding_sfw_title">Safe content only</string>
     <string name="onboarding_sfw_body">Hide sketchy and NSFW results everywhere. Recommended.</string>
     <string name="onboarding_get_started">Get started</string>

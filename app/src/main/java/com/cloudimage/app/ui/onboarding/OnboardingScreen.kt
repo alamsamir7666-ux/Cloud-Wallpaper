@@ -15,13 +15,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,16 +40,27 @@ import com.cloudimage.app.R
 import com.cloudimage.core.designsystem.CompactSwitch
 
 /**
- * First-run welcome: a one-screen introduction with the one decision that
- * matters up front — content safety — and a button into the app.
+ * First-run welcome: the one paragraph a first launch actually needs and
+ * the one decision that matters up front.
  *
- * The SFW choice defaults to ON; completing the flow persists it (and the
- * completed flag) through [com.cloudimage.app.ui.AppViewModel].
+ * UI-audit R19: the three feature rows (browse/apply/extensions) died —
+ * features a user discovers anyway — and the paragraph a first launch
+ * actually needs took their place: content arrives through sources, so
+ * Browse is empty until one is installed (the Section 5.2 dead end,
+ * prevented instead of explained). [onAddSource] is the way out — it
+ * completes the flow AND hands the shell a pending route so the app opens
+ * straight into Extensions, the fix the audit's "a link to Extensions
+ * would prevent it" names. The SFW choice stays as the one up-front
+ * decision (completing persists it through
+ * [com.cloudimage.app.ui.AppViewModel]).
  */
 @Composable
 fun OnboardingScreen(
     onDone: (sfwOnly: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    // UI-audit R19: same completion contract as Get started, but the app
+    // opens on Extensions so the first-launch dead end never happens.
+    onAddSource: (sfwOnly: Boolean) -> Unit = { onDone(it) },
 ) {
     var sfwOnly by remember { mutableStateOf(true) }
 
@@ -90,20 +101,44 @@ fun OnboardingScreen(
         )
 
         Spacer(modifier = Modifier.height(24.dp))
-        FeatureRow(
-            icon = Icons.Rounded.Wallpaper,
-            titleRes = R.string.onboarding_feature_browse_title,
-            bodyRes = R.string.onboarding_feature_browse_body,
+        // R19: the paragraph that replaces the feature rows — where
+        // content comes from, and why Browse starts empty.
+        Text(
+            text = stringResource(R.string.onboarding_sources_title),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.testTag("onboarding:sources-title"),
         )
-        FeatureRow(
-            icon = Icons.Rounded.Download,
-            titleRes = R.string.onboarding_feature_apply_title,
-            bodyRes = R.string.onboarding_feature_apply_body,
+        Text(
+            text = stringResource(R.string.onboarding_sources_body),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("onboarding:sources-body"),
         )
-        FeatureRow(
-            icon = Icons.Rounded.Extension,
-            titleRes = R.string.onboarding_feature_extensions_title,
-            bodyRes = R.string.onboarding_feature_extensions_body,
+
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = { onAddSource(sfwOnly) },
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("onboarding:add-source"),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.size(8.dp))
+            Text(stringResource(R.string.onboarding_add_source))
+        }
+        Text(
+            text = stringResource(R.string.onboarding_add_source_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -156,36 +191,5 @@ fun OnboardingScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-    }
-}
-
-@Composable
-private fun FeatureRow(
-    icon: ImageVector,
-    titleRes: Int,
-    bodyRes: Int,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(28.dp),
-        )
-        Column {
-            Text(
-                text = stringResource(titleRes),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Text(
-                text = stringResource(bodyRes),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }

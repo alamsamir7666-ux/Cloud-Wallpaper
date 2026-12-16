@@ -57,6 +57,34 @@ class AppViewModelTest {
             assertEquals(true, result.sfwOnly)
         }
 
+    @Test
+    fun addSourceParksTheRouteAndCompletesTheFlow() =
+        runTest {
+            val preferences = newPreferences()
+            val viewModel = AppViewModel(preferences, ViewerSession(), TabReselectionSignal())
+
+            viewModel.completeOnboardingOpeningRoute(sfwOnly = true, route = "extensions")
+
+            // The route is parked for the scaffold to consume, and the
+            // flow completed underneath it.
+            assertEquals("extensions", viewModel.pendingRoute.value)
+            val result = preferences.preferences.first { it.onboardingCompleted }
+            assertEquals(true, result.sfwOnly)
+        }
+
+    @Test
+    fun takingThePendingRouteClearsIt() =
+        runTest {
+            val preferences = newPreferences()
+            val viewModel = AppViewModel(preferences, ViewerSession(), TabReselectionSignal())
+            viewModel.completeOnboardingOpeningRoute(sfwOnly = true, route = "extensions")
+
+            assertEquals("extensions", viewModel.takePendingRoute())
+            // Consumed exactly once — the second ask answers null.
+            assertNull(viewModel.takePendingRoute())
+            assertNull(viewModel.pendingRoute.value)
+        }
+
     private fun TestScope.newPreferences(): UserPreferencesRepository =
         UserPreferencesRepository(
             PreferenceDataStoreFactory.create(scope = backgroundScope) {
