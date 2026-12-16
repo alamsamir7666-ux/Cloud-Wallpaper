@@ -178,7 +178,12 @@ class AndroidWallpaperApplierTest {
                 com.cloudimage.core.model.CropRect(left = 0f, top = 0f, right = 0.5f, bottom = 1f),
             )
 
-            assertEquals(android.graphics.Rect(0, 0, 500, 500), setter.calls.single().third)
+            assertEquals(
+                android.graphics.Rect(0, 0, 500, 500),
+                setter.calls
+                    .single()
+                    .third,
+            )
         }
 
     @Test

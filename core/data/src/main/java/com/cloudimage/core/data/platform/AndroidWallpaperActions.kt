@@ -148,24 +148,24 @@ class AndroidWallpaperApplier
                 }
             }
 
-    /**
-     * UI-audit R18: the normalized crop rect mapped into the bitmap's
-     * own pixel space — what WallpaperManager's visibleCropHint argument
-     * documents: "the rectangular sub-region of the full image that
-     * should be displayed". Null when the hint covers the whole image
-     * (null and FULL are the same "no crop" contract the pre-R18 apply
-     * always sent).
-     */
-    private fun CropRect.toPixelSpace(bitmap: Bitmap): Rect? {
-        if (isFullImage) return null
-        return Rect(
-            (left * bitmap.width).toInt().coerceIn(0, bitmap.width),
-            (top * bitmap.height).toInt().coerceIn(0, bitmap.height),
-            (right * bitmap.width).toInt().coerceIn(0, bitmap.width),
-            (bottom * bitmap.height).toInt().coerceIn(0, bitmap.height),
-        )
+        /**
+         * UI-audit R18: the normalized crop rect mapped into the bitmap's
+         * own pixel space — what WallpaperManager's visibleCropHint argument
+         * documents: "the rectangular sub-region of the full image that
+         * should be displayed". Null when the hint covers the whole image
+         * (null and FULL are the same "no crop" contract the pre-R18 apply
+         * always sent).
+         */
+        private fun CropRect.toPixelSpace(bitmap: Bitmap): Rect? {
+            if (isFullImage) return null
+            return Rect(
+                (left * bitmap.width).toInt().coerceIn(0, bitmap.width),
+                (top * bitmap.height).toInt().coerceIn(0, bitmap.height),
+                (right * bitmap.width).toInt().coerceIn(0, bitmap.width),
+                (bottom * bitmap.height).toInt().coerceIn(0, bitmap.height),
+            )
+        }
     }
-}
 
 @VisibleForTesting
 internal fun NetworkError.toApplyError(): ApplyError =
