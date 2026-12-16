@@ -222,7 +222,7 @@ class SearchViewModel
         /** Clears the scope's own ledger (R16: one history per scope). */
         fun onClearHistory() {
             viewModelScope.launch {
-                userPreferencesRepository.clearSearchHistory(ledgerScope(_state.value.scope))
+                userPreferencesRepository.clearSearchHistory(_state.value.scope.toLedger())
             }
         }
 
@@ -253,7 +253,7 @@ class SearchViewModel
             }
             searchJob =
                 viewModelScope.launch {
-                    userPreferencesRepository.addSearchQuery(query, ledgerScope(_state.value.scope))
+                    userPreferencesRepository.addSearchQuery(query, _state.value.scope.toLedger())
                     if (_state.value.scope == SearchScope.WEB) {
                         fetchWebPages(query)
                     } else {
@@ -440,9 +440,6 @@ private fun SearchViewModel.SearchScope.toLedger(): UserPreferencesRepository.Se
         SearchViewModel.SearchScope.WEB -> UserPreferencesRepository.SearchScope.WEB
         SearchViewModel.SearchScope.SOURCES -> UserPreferencesRepository.SearchScope.SOURCES
     }
-
-private fun SearchViewModel.ledgerScope(scope: SearchViewModel.SearchScope): UserPreferencesRepository.SearchScope =
-    scope.toLedger()
 
 /** The sources scope's failure taxonomy, translated for the shared error UI. */
 private fun NetworkError.toImageSearchError(): ImageSearchError =

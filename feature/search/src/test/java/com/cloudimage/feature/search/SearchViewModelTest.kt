@@ -1,10 +1,16 @@
 package com.cloudimage.feature.search
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.cloudimage.core.data.repository.SearchOutcome
+import com.cloudimage.core.data.repository.SourceAlbum
+import com.cloudimage.core.data.repository.SourceCategory
+import com.cloudimage.core.data.repository.SourceInfo
+import com.cloudimage.core.data.repository.SourceSection
 import com.cloudimage.core.data.repository.WallpaperSources
 import com.cloudimage.core.datastore.UserPreferencesRepository
 import com.cloudimage.core.model.Page
 import com.cloudimage.core.model.Wallpaper
+import com.cloudimage.core.model.WallpaperDetails
 import com.cloudimage.core.model.WallpaperQuery
 import com.cloudimage.core.network.NetworkResult
 import com.cloudimage.core.search.GLOBAL_SEARCH_PROVIDER_ID
@@ -379,7 +385,7 @@ class SearchViewModelTest {
             val sources = FakeSources()
             sources.script = { query, page ->
                 NetworkResult.Success(
-                    com.cloudimage.core.data.repository.SearchOutcome(
+                    SearchOutcome(
                         page =
                             Page(
                                 wallpapers = listOf(sourceResult("s1"), sourceResult("s2")),
@@ -399,13 +405,13 @@ class SearchViewModelTest {
             assertEquals(listOf("s1", "s2"), state.results.map { it.id })
             assertTrue(state.hasMore)
             assertEquals(
-                    "forest",
-                    sources
-                        .calls
-                        .single()
-                        .first
-                        .text,
-                )
+                "forest",
+                sources
+                    .calls
+                    .single()
+                    .first
+                    .text,
+            )
             assertEquals(1, sources.calls.single().second)
         }
 
@@ -439,7 +445,7 @@ class SearchViewModelTest {
             val sources = FakeSources()
             sources.script = { _, page ->
                 NetworkResult.Success(
-                    com.cloudimage.core.data.repository.SearchOutcome(
+                    SearchOutcome(
                         page =
                             Page(
                                 wallpapers =
@@ -515,16 +521,16 @@ class SearchViewModelTest {
     private class FakeSources : WallpaperSources {
         val calls = mutableListOf<Pair<WallpaperQuery, Int>>()
 
-        override val sources: kotlinx.coroutines.flow.StateFlow<List<com.cloudimage.core.data.repository.SourceInfo>?> =
+        override val sources: kotlinx.coroutines.flow.StateFlow<List<SourceInfo>?> =
             kotlinx.coroutines.flow.MutableStateFlow(null)
 
         override val loadFailures: kotlinx.coroutines.flow.StateFlow<Map<String, String>> =
             kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
 
-        var script: (WallpaperQuery, Int) -> NetworkResult<com.cloudimage.core.data.repository.SearchOutcome> =
+        var script: (WallpaperQuery, Int) -> NetworkResult<SearchOutcome> =
             { _, _ ->
                 NetworkResult.Success(
-                    com.cloudimage.core.data.repository.SearchOutcome(page = Page(wallpapers = emptyList())),
+                    SearchOutcome(page = Page(wallpapers = emptyList())),
                 )
             }
 
@@ -532,7 +538,7 @@ class SearchViewModelTest {
             query: WallpaperQuery,
             page: Int,
             sourceId: String?,
-        ): NetworkResult<com.cloudimage.core.data.repository.SearchOutcome> {
+        ): NetworkResult<SearchOutcome> {
             calls += query to page
             return script(query, page)
         }
@@ -545,23 +551,23 @@ class SearchViewModelTest {
         override suspend fun refresh() {}
 
         override suspend fun sections(sourceId: String?) =
-            NetworkResult.Success(emptyList<com.cloudimage.core.data.repository.SourceSection>())
+            NetworkResult.Success(emptyList<SourceSection>())
 
         override suspend fun details(wallpaper: Wallpaper) =
             NetworkResult.Success(
-                com.cloudimage.core.model.WallpaperDetails(wallpaper = wallpaper),
+                WallpaperDetails(wallpaper = wallpaper),
             )
 
         override suspend fun categories(sourceId: String) =
-            NetworkResult.Success(emptyList<com.cloudimage.core.data.repository.SourceCategory>())
+            NetworkResult.Success(emptyList<SourceCategory>())
 
         override suspend fun homeAlbums(sourceId: String) =
-            NetworkResult.Success(emptyList<com.cloudimage.core.data.repository.SourceAlbum>())
+            NetworkResult.Success(emptyList<SourceAlbum>())
 
         override suspend fun albums(
             sourceId: String,
             categoryId: String,
-        ) = NetworkResult.Success(emptyList<com.cloudimage.core.data.repository.SourceAlbum>())
+        ) = NetworkResult.Success(emptyList<SourceAlbum>())
 
         override suspend fun albumWallpapers(
             sourceId: String,
@@ -571,6 +577,6 @@ class SearchViewModelTest {
         override suspend fun searchAlbums(
             sourceId: String,
             query: String,
-        ) = NetworkResult.Success(emptyList<com.cloudimage.core.data.repository.SourceAlbum>())
+        ) = NetworkResult.Success(emptyList<SourceAlbum>())
     }
 }
