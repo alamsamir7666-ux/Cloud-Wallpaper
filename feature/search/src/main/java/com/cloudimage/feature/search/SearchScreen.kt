@@ -206,35 +206,35 @@ fun SearchScreen(
                 },
                 modifier = Modifier.fillMaxSize(),
             ) {
-            when {
-                state.isFirstLoading && state.results.isEmpty() -> FullScreenLoading(scope = state.scope)
+                when {
+                    state.isFirstLoading && state.results.isEmpty() -> FullScreenLoading(scope = state.scope)
 
-                state.isIdle ->
-                    IdleScreen(
-                        scope = state.scope,
-                        history = state.history,
-                        historyState = historyState,
-                        onHistorySelected = viewModel::onSuggestionSelected,
-                        onClearHistory = { showClearHistoryDialog = true },
-                    )
+                    state.isIdle ->
+                        IdleScreen(
+                            scope = state.scope,
+                            history = state.history,
+                            historyState = historyState,
+                            onHistorySelected = viewModel::onSuggestionSelected,
+                            onClearHistory = { showClearHistoryDialog = true },
+                        )
 
-                state.error != null && state.results.isEmpty() ->
-                    FullScreenError(
-                        error = state.error!!,
-                        onRetry = viewModel::onRetry,
-                    )
+                    state.error != null && state.results.isEmpty() ->
+                        FullScreenError(
+                            error = state.error!!,
+                            onRetry = viewModel::onRetry,
+                        )
 
-                state.showEmptyState -> EmptyResults()
+                    state.showEmptyState -> EmptyResults()
 
-                else ->
-                    ResultsGrid(
-                        state = state,
-                        gridState = gridState,
-                        gridWidth = gridWidth,
-                        onWallpaperClick = onWallpaperClick,
-                        onLoadMore = viewModel::loadMore,
-                    )
-            }
+                    else ->
+                        ResultsGrid(
+                            state = state,
+                            gridState = gridState,
+                            gridWidth = gridWidth,
+                            onWallpaperClick = onWallpaperClick,
+                            onLoadMore = viewModel::loadMore,
+                        )
+                }
             }
         }
 

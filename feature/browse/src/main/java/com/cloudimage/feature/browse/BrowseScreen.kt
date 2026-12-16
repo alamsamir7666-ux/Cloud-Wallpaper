@@ -241,117 +241,117 @@ fun BrowseScreen(
             },
             modifier = Modifier.fillMaxSize(),
         ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            SearchBarRow(
-                searchText = state.searchText,
-                onSearchTextChange = viewModel::onSearchTextChange,
-                onSearchSubmit = viewModel::onSearchSubmit,
-                onSearchFocusChange = viewModel::onSearchFocusChange,
-                onOpenFilters = { showFilters = true },
-                filtersActive = state.filtersActive,
-                showFilters = !albumMode,
-            )
+            Column(modifier = Modifier.fillMaxSize()) {
+                SearchBarRow(
+                    searchText = state.searchText,
+                    onSearchTextChange = viewModel::onSearchTextChange,
+                    onSearchSubmit = viewModel::onSearchSubmit,
+                    onSearchFocusChange = viewModel::onSearchFocusChange,
+                    onOpenFilters = { showFilters = true },
+                    filtersActive = state.filtersActive,
+                    showFilters = !albumMode,
+                )
 
-            if (state.mode == BrowseMode.GRID && state.scopeTitle != null) {
-                val scopeTitle = state.scopeTitle
-                if (scopeTitle != null) {
-                    ScopeChipRow(
-                        title = scopeTitle,
-                        onClose = viewModel::onBackToSections,
+                if (state.mode == BrowseMode.GRID && state.scopeTitle != null) {
+                    val scopeTitle = state.scopeTitle
+                    if (scopeTitle != null) {
+                        ScopeChipRow(
+                            title = scopeTitle,
+                            onClose = viewModel::onBackToSections,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
+                        )
+                    }
+                }
+
+                if (state.showSourceFailureChip) {
+                    SourceFailureChip(
+                        failures = state.sourceFailures,
+                        onRetry = viewModel::onRetrySearch,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
                     )
                 }
+
+                when {
+                    state.isFirstLoading -> FullScreenLoading()
+                    state.showApiKeyPrompt ->
+                        ApiKeyPrompt(
+                            onShowAllSources = { viewModel.onSourceSelected(null) },
+                            onOpenExtensions = onOpenExtensions,
+                        )
+
+                    state.showNoSources ->
+                        NoSources(
+                            hasLoadFailures = state.loadFailures.isNotEmpty(),
+                            onOpenExtensions = onOpenExtensions,
+                        )
+
+                    state.mode == BrowseMode.ALBUMS ->
+                        AlbumsHome(
+                            scope = state.albumScope,
+                            content = state.albumContent,
+                            gridColumns = state.gridColumns,
+                            gridWidth = gridWidth,
+                            onAlbumClick = viewModel::onAlbumSelected,
+                            onWallpaperClick = onWallpaperClick,
+                            onBack = { viewModel.onAlbumBack() },
+                            onRetry = viewModel::onRetry,
+                            onOpenSite = onOpenSite,
+                            favoriteKeys = state.favoriteKeys,
+                            downloadedKeys = state.downloadedKeys,
+                            onToggleFavorite = viewModel::onToggleFavorite,
+                            onShareLink = { wallpaper -> shareWallpaperLink(context, wallpaper) },
+                        )
+
+                    state.mode == BrowseMode.SECTIONS && state.sections.isNotEmpty() ->
+                        SectionsHome(
+                            sections = state.sections,
+                            recentlyApplied = state.recentlyApplied,
+                            tabs = state.homeTabs,
+                            selectedTab = state.selectedHomeTab,
+                            gridColumns = state.gridColumns,
+                            gridWidth = gridWidth,
+                            onTabSelected = viewModel::onHomeTabSelected,
+                            activeGridState = homeGridState,
+                            onWallpaperClick = onWallpaperClick,
+                            onLoadMoreSection = viewModel::loadMoreSection,
+                            onOpenSite = onOpenSite,
+                            favoriteKeys = state.favoriteKeys,
+                            downloadedKeys = state.downloadedKeys,
+                            onToggleFavorite = viewModel::onToggleFavorite,
+                            onShareLink = { wallpaper -> shareWallpaperLink(context, wallpaper) },
+                        )
+
+                    state.showFullscreenError ->
+                        FullScreenError(
+                            error = state.error!!,
+                            challengeUrl = state.errorChallengeUrl,
+                            onRetry = viewModel::onRetry,
+                            onOpenSite = onOpenSite,
+                        )
+
+                    state.wallpapers.isEmpty() ->
+                        EmptyResults(
+                            onTryAllSources =
+                                if (state.showTryAllSourcesCta) {
+                                    { viewModel.onSourceSelected(null) }
+                                } else {
+                                    null
+                                },
+                        )
+
+                    else ->
+                        BrowseGrid(
+                            state = state,
+                            gridState = gridState,
+                            gridWidth = gridWidth,
+                            onWallpaperClick = onWallpaperClick,
+                            onLoadMore = viewModel::loadMore,
+                            onOpenSite = onOpenSite,
+                            onToggleFavorite = viewModel::onToggleFavorite,
+                            onShareLink = { wallpaper -> shareWallpaperLink(context, wallpaper) },
+                        )
+                }
             }
-
-            if (state.showSourceFailureChip) {
-                SourceFailureChip(
-                    failures = state.sourceFailures,
-                    onRetry = viewModel::onRetrySearch,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
-                )
-            }
-
-            when {
-                state.isFirstLoading -> FullScreenLoading()
-                state.showApiKeyPrompt ->
-                    ApiKeyPrompt(
-                        onShowAllSources = { viewModel.onSourceSelected(null) },
-                        onOpenExtensions = onOpenExtensions,
-                    )
-
-                state.showNoSources ->
-                    NoSources(
-                        hasLoadFailures = state.loadFailures.isNotEmpty(),
-                        onOpenExtensions = onOpenExtensions,
-                    )
-
-                state.mode == BrowseMode.ALBUMS ->
-                    AlbumsHome(
-                        scope = state.albumScope,
-                        content = state.albumContent,
-                        gridColumns = state.gridColumns,
-                        gridWidth = gridWidth,
-                        onAlbumClick = viewModel::onAlbumSelected,
-                        onWallpaperClick = onWallpaperClick,
-                        onBack = { viewModel.onAlbumBack() },
-                        onRetry = viewModel::onRetry,
-                        onOpenSite = onOpenSite,
-                        favoriteKeys = state.favoriteKeys,
-                        downloadedKeys = state.downloadedKeys,
-                        onToggleFavorite = viewModel::onToggleFavorite,
-                        onShareLink = { wallpaper -> shareWallpaperLink(context, wallpaper) },
-                    )
-
-                state.mode == BrowseMode.SECTIONS && state.sections.isNotEmpty() ->
-                    SectionsHome(
-                        sections = state.sections,
-                        recentlyApplied = state.recentlyApplied,
-                        tabs = state.homeTabs,
-                        selectedTab = state.selectedHomeTab,
-                        gridColumns = state.gridColumns,
-                        gridWidth = gridWidth,
-                        onTabSelected = viewModel::onHomeTabSelected,
-                        activeGridState = homeGridState,
-                        onWallpaperClick = onWallpaperClick,
-                        onLoadMoreSection = viewModel::loadMoreSection,
-                        onOpenSite = onOpenSite,
-                        favoriteKeys = state.favoriteKeys,
-                        downloadedKeys = state.downloadedKeys,
-                        onToggleFavorite = viewModel::onToggleFavorite,
-                        onShareLink = { wallpaper -> shareWallpaperLink(context, wallpaper) },
-                    )
-
-                state.showFullscreenError ->
-                    FullScreenError(
-                        error = state.error!!,
-                        challengeUrl = state.errorChallengeUrl,
-                        onRetry = viewModel::onRetry,
-                        onOpenSite = onOpenSite,
-                    )
-
-                state.wallpapers.isEmpty() ->
-                    EmptyResults(
-                        onTryAllSources =
-                            if (state.showTryAllSourcesCta) {
-                                { viewModel.onSourceSelected(null) }
-                            } else {
-                                null
-                            },
-                    )
-
-                else ->
-                    BrowseGrid(
-                        state = state,
-                        gridState = gridState,
-                        gridWidth = gridWidth,
-                        onWallpaperClick = onWallpaperClick,
-                        onLoadMore = viewModel::loadMore,
-                        onOpenSite = onOpenSite,
-                        onToggleFavorite = viewModel::onToggleFavorite,
-                        onShareLink = { wallpaper -> shareWallpaperLink(context, wallpaper) },
-                    )
-            }
-        }
         }
 
         // The search panel (v1.0.9), CloudStream's search fragment condensed
