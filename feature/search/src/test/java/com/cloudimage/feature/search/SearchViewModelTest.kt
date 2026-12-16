@@ -550,8 +550,7 @@ class SearchViewModelTest {
 
         override suspend fun refresh() {}
 
-        override suspend fun sections(sourceId: String?) =
-            NetworkResult.Success(emptyList<SourceSection>())
+        override suspend fun sections(sourceId: String?) = NetworkResult.Success(emptyList<SourceSection>())
 
         override suspend fun details(wallpaper: Wallpaper) = NetworkResult.Success(WallpaperDetails(wallpaper = wallpaper))
 
