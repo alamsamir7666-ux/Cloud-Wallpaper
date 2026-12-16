@@ -239,6 +239,7 @@ fun CloudimageNavHost(
                 onOpenHistory = {
                     navController.navigate("${LibraryDestination.route}?tab=HISTORY")
                 },
+                reselectSignal = reselectionSignal,
             )
         }
         composable(

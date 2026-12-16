@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -60,12 +61,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cloudimage.core.data.navigation.TabReselectionSignal
 import com.cloudimage.core.data.repository.ApplyError
 import com.cloudimage.core.designsystem.CompactSwitch
 import com.cloudimage.core.model.AppUpdate
 import com.cloudimage.core.model.RotationSettings
 import com.cloudimage.core.model.RotationTarget
 import com.cloudimage.core.model.ThemeMode
+import kotlinx.coroutines.flow.filter
 
 /** Where the "Source code" row points; also used by onboarding-free deep links. */
 private const val SOURCE_URL = "https://github.com/alamsamir7666-ux/Cloud-Wallpaper"
@@ -89,12 +92,23 @@ fun SettingsScreen(
     // UI-audit R15: Extensions' front door — the bar's fifth slot moved
     // here, one push deep.
     onOpenExtensions: () -> Unit = {},
+    // UI-audit R15: a re-tap of the Settings tab scrolls this list home.
+    reselectSignal: TabReselectionSignal? = null,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    // UI-audit R15: a re-tap of the Settings tab scrolls this list home.
+    val listState = rememberLazyListState()
+    LaunchedEffect(Unit) {
+        reselectSignal?.ticks
+            ?.filter { it.isFor(SettingsDestination.route) }
+            ?.collect { listState.animateScrollToItem(0) }
+    }
+
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(bottom = 24.dp),
         modifier =
             modifier
