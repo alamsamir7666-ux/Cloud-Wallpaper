@@ -65,6 +65,7 @@ import com.cloudimage.core.designsystem.SharedElementKeys
 import com.cloudimage.core.designsystem.sharedElementIfPossible
 import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.core.network.ImageProgressRegistry
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withTimeoutOrNull
@@ -73,7 +74,6 @@ import me.saket.telephoto.zoomable.coil.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.rememberZoomableState
 import java.util.Locale
-import kotlin.math.roundToInt
 
 /**
  * One page of the fullscreen viewer (the swipe-through rework):
