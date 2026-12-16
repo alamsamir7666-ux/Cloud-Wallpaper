@@ -200,16 +200,11 @@ class UserPreferencesRepository
         /**
          * Past committed searches, most recent first, at
          * [SEARCH_HISTORY_LIMIT] entries. Blank entries never appear.
+         *
+         * Declared BEFORE the scoped [searchHistory] function on purpose:
+         * the function reads [webSearchHistory], and a property
+         * initializer that ran first would see it uninitialized.
          */
-        val searchHistory: Flow<List<String>> = searchHistory(SearchScope.WEB)
-
-        /** The scoped ledger the two search models each call home (R16). */
-        fun searchHistory(scope: SearchScope): Flow<List<String>> =
-            when (scope) {
-                SearchScope.WEB -> webSearchHistory
-                SearchScope.SOURCES -> sourcesHistory
-            }
-
         private val webSearchHistory: Flow<List<String>> =
             dataStore.data
                 .catch { exception ->
@@ -224,6 +219,15 @@ class UserPreferencesRepository
                         ?.filter { it.isNotBlank() }
                         .orEmpty()
                 }
+
+        val searchHistory: Flow<List<String>> = webSearchHistory
+
+        /** The scoped ledger the two search models each call home (R16). */
+        fun searchHistory(scope: SearchScope): Flow<List<String>> =
+            when (scope) {
+                SearchScope.WEB -> webSearchHistory
+                SearchScope.SOURCES -> sourcesHistory
+            }
 
         /** The sources scope's ledger — same format, same discipline, its own key. */
         private val sourcesHistory: Flow<List<String>> =

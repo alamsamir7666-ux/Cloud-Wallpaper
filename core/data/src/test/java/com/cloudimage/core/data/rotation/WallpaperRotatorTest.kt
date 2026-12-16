@@ -9,6 +9,7 @@ import com.cloudimage.core.data.repository.FavoritesRepository
 import com.cloudimage.core.data.repository.HistoryRepository
 import com.cloudimage.core.data.repository.WallpaperApplier
 import com.cloudimage.core.datastore.UserPreferencesRepository
+import com.cloudimage.core.model.CropRect
 import com.cloudimage.core.model.Favorite
 import com.cloudimage.core.model.HistoryAction
 import com.cloudimage.core.model.HistoryEntry
@@ -67,14 +68,16 @@ private class LocalHistoryRepository : HistoryRepository {
 }
 
 private class LocalApplier : WallpaperApplier {
-    val calls = mutableListOf<Pair<Wallpaper, ApplyTarget>>()
+    /** Third element is the crop hint (UI-audit R18); the rotator never passes one. */
+    val calls = mutableListOf<Triple<Wallpaper, ApplyTarget, CropRect?>>()
     var result: ApplyResult = ApplyResult.Success
 
     override suspend fun apply(
         wallpaper: Wallpaper,
         target: ApplyTarget,
+        cropHint: CropRect?,
     ): ApplyResult {
-        calls += wallpaper to target
+        calls += Triple(wallpaper, target, cropHint)
         return result
     }
 }
