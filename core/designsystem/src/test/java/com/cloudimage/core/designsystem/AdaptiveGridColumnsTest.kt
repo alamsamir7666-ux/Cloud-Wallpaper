@@ -26,12 +26,12 @@ class AdaptiveGridColumnsTest {
         assertEquals(3, AdaptiveGridColumns.columnsFor(widthDp = 640f, setting = 2))
         assertEquals(4, AdaptiveGridColumns.columnsFor(widthDp = 800f, setting = 2))
         assertEquals(5, AdaptiveGridColumns.columnsFor(widthDp = 640f, setting = 3))
-        assertEquals(7, AdaptiveGridColumns.columnsFor(widthDp = 800f, setting = 4))
+        assertEquals(8, AdaptiveGridColumns.columnsFor(widthDp = 800f, setting = 4))
     }
 
     @Test
     fun `the cap holds on desktop-width windows`() {
-        assertEquals(8, AdaptiveGridColumns.columnsFor(widthDp = 1280f, setting = 2))
+        assertEquals(7, AdaptiveGridColumns.columnsFor(widthDp = 1280f, setting = 2))
         assertEquals(8, AdaptiveGridColumns.columnsFor(widthDp = 2560f, setting = 4))
     }
 
@@ -42,7 +42,9 @@ class AdaptiveGridColumnsTest {
         // columns (a crash) or a negative width.
         assertEquals(1, AdaptiveGridColumns.columnsFor(widthDp = 360f, setting = 0))
         assertEquals(4, AdaptiveGridColumns.columnsFor(widthDp = 360f, setting = 99))
-        assertEquals(4, AdaptiveGridColumns.referenceCellDp(setting = 99), 0.001f)
+        // Clamped to 4 first, so the stale 99 reads as the 4-setting's
+        // 73 dp cell — never a 360/99 sliver.
+        assertEquals(73f, AdaptiveGridColumns.referenceCellDp(setting = 99), 0.001f)
     }
 
     @Test

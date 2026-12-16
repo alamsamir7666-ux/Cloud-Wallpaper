@@ -119,9 +119,10 @@ fun LibraryScreen(
     // UI-audit R15: the re-tap scrolls whichever page the pager is
     // showing — favorites, history or downloads.
     LaunchedEffect(reselectSignal) {
-        reselectSignal?.ticks
-            ?.filter { it.isFor(LibraryDestination.route) }
-            ?.collect {
+        val signal = reselectSignal ?: return@LaunchedEffect
+        signal.ticks
+            .filter { it.isFor(LibraryDestination.route) }
+            .collect {
                 when (pagerState.settledPage) {
                     LibraryTab.FAVORITES.ordinal -> favoritesGridState.animateScrollToItem(0)
                     LibraryTab.HISTORY.ordinal -> historyListState.animateScrollToItem(0)

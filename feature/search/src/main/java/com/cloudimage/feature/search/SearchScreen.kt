@@ -109,9 +109,10 @@ fun SearchScreen(
     // isIdle flag rides the key so the effect restarts when the screen
     // flips between the history list and the results grid.
     LaunchedEffect(reselectSignal, state.isIdle) {
-        reselectSignal?.ticks
-            ?.filter { it.isFor(SearchDestination.route) }
-            ?.collect {
+        val signal = reselectSignal ?: return@LaunchedEffect
+        signal.ticks
+            .filter { it.isFor(SearchDestination.route) }
+            .collect {
                 if (state.isIdle) {
                     historyState.animateScrollToItem(0)
                 } else {

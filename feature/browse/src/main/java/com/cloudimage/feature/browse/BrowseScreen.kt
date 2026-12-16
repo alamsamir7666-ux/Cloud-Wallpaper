@@ -203,9 +203,10 @@ fun BrowseScreen(
     // home — the grid, or whichever section/album page is showing (the
     // home grids publish their state through [homeGridState]).
     LaunchedEffect(reselectSignal, state.mode) {
-        reselectSignal?.ticks
-            ?.filter { it.isFor(BrowseDestination.route) }
-            ?.collect {
+        val signal = reselectSignal ?: return@LaunchedEffect
+        signal.ticks
+            .filter { it.isFor(BrowseDestination.route) }
+            .collect {
                 val target = if (state.mode == BrowseMode.GRID) gridState else homeGridState.value
                 target?.animateScrollToItem(0)
             }

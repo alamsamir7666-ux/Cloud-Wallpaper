@@ -101,10 +101,11 @@ fun SettingsScreen(
 
     // UI-audit R15: a re-tap of the Settings tab scrolls this list home.
     val listState = rememberLazyListState()
-    LaunchedEffect(Unit) {
-        reselectSignal?.ticks
-            ?.filter { it.isFor(SettingsDestination.route) }
-            ?.collect { listState.animateScrollToItem(0) }
+    LaunchedEffect(reselectSignal) {
+        val signal = reselectSignal ?: return@LaunchedEffect
+        signal.ticks
+            .filter { it.isFor(SettingsDestination.route) }
+            .collect { listState.animateScrollToItem(0) }
     }
 
     LazyColumn(
