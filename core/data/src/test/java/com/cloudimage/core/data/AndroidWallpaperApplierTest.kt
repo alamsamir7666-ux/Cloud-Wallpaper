@@ -10,8 +10,8 @@ import com.cloudimage.core.data.platform.toManagerFlags
 import com.cloudimage.core.data.repository.ApplyError
 import com.cloudimage.core.data.repository.ApplyResult
 import com.cloudimage.core.data.repository.ApplyTarget
-import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.core.model.CropRect
+import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.core.network.CloudimageHttpClient
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
