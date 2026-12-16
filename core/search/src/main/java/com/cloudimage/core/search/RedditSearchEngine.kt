@@ -324,7 +324,8 @@ class RedditSearchEngine(
     private fun postPasses(
         post: Wallpaper,
         filters: GlobalSearchFilters,
-    ): Boolean = filters.aspect.matches(post.aspectRatio) && filters.sizeTier.matches(post.width, post.height)
+    ): Boolean =
+            filters.aspect.matches(post.aspectRatio) && filters.sizeTier.matches(post.width, post.height)
 
     /**
      * Serializes Reddit calls with spacing — the stampede of a

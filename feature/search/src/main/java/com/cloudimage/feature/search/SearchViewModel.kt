@@ -348,9 +348,9 @@ class SearchViewModel
                 is NetworkResult.Success -> {
                     val filters = currentFilters()
                     val matching =
-                        outcome.value.page.wallpapers.filter {
-                            filters.aspect.matches(it.aspectRatio) && filters.sizeTier.matches(it.width, it.height)
-                        }
+                        outcome.value.page.wallpapers
+                            .filter { filters.aspect.matches(it.aspectRatio) }
+                            .filter { filters.sizeTier.matches(it.width, it.height) }
                     if (append) {
                         val fresh = matching.filter { "${it.providerId}:${it.id}" !in seenIds }
                         seenIds.addAll(fresh.map { "${it.providerId}:${it.id}" })

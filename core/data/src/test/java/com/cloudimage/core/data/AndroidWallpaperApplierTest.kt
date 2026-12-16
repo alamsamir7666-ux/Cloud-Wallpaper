@@ -11,6 +11,7 @@ import com.cloudimage.core.data.repository.ApplyError
 import com.cloudimage.core.data.repository.ApplyResult
 import com.cloudimage.core.data.repository.ApplyTarget
 import com.cloudimage.core.model.Wallpaper
+import com.cloudimage.core.model.CropRect
 import com.cloudimage.core.network.CloudimageHttpClient
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -175,7 +176,7 @@ class AndroidWallpaperApplierTest {
             applier.apply(
                 servedWallpaper(),
                 ApplyTarget.HOME,
-                com.cloudimage.core.model.CropRect(left = 0f, top = 0f, right = 0.5f, bottom = 1f),
+                CropRect(left = 0f, top = 0f, right = 0.5f, bottom = 1f),
             )
 
             assertEquals(
@@ -192,7 +193,7 @@ class AndroidWallpaperApplierTest {
             server.enqueue(MockResponse().setBody("image-bytes"))
             decoder.result = Bitmap.createBitmap(1000, 500, Bitmap.Config.ARGB_8888)
 
-            applier.apply(servedWallpaper(), ApplyTarget.HOME, com.cloudimage.core.model.CropRect.FULL)
+            applier.apply(servedWallpaper(), ApplyTarget.HOME, CropRect.FULL)
 
             assertNull(setter.calls.single().third)
         }

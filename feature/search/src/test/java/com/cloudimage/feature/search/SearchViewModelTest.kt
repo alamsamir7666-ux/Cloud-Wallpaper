@@ -398,7 +398,14 @@ class SearchViewModelTest {
             assertEquals(SearchViewModel.SearchScope.SOURCES, state.resultsScope)
             assertEquals(listOf("s1", "s2"), state.results.map { it.id })
             assertTrue(state.hasMore)
-            assertEquals("forest", sources.calls.single().first.text)
+            assertEquals(
+                    "forest",
+                    sources
+                        .calls
+                        .single()
+                        .first
+                        .text,
+                )
             assertEquals(1, sources.calls.single().second)
         }
 

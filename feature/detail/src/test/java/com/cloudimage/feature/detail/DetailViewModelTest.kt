@@ -12,6 +12,7 @@ import com.cloudimage.core.data.repository.SourceCapability
 import com.cloudimage.core.data.repository.SourceInfo
 import com.cloudimage.core.data.viewer.ViewerSession
 import com.cloudimage.core.datastore.UserPreferencesRepository
+import com.cloudimage.core.model.CropRect
 import com.cloudimage.core.model.Downloaded
 import com.cloudimage.core.model.Favorite
 import com.cloudimage.core.model.HistoryAction
@@ -634,7 +635,7 @@ class DetailViewModelTest {
             // UI-audit R18: the region the crop preview chose rides the
             // apply call, and a hint-less apply still passes null.
             val viewModel = createViewModel(DetailDestination.encode(wallpaper))
-            val crop = com.cloudimage.core.model.CropRect(left = 0f, top = 0.1f, right = 1f, bottom = 0.9f)
+            val crop = CropRect(left = 0f, top = 0.1f, right = 1f, bottom = 0.9f)
 
             viewModel.onApply(ApplyTarget.HOME, crop)
             advanceUntilIdle()
