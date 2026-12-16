@@ -129,7 +129,7 @@ class SearchViewModel
                     userPreferencesRepository.searchHistory(UserPreferencesRepository.SearchScope.SOURCES),
                     userPreferencesRepository.preferences,
                 ) { web, sources, preferences ->
-                    web to sources to preferences.gridColumns
+                    Triple(web, sources, preferences.gridColumns)
                 }.collect { (web, sources, columns) ->
                     webHistorySnapshot = web
                     sourcesHistorySnapshot = sources
