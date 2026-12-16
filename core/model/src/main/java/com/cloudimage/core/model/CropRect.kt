@@ -1,7 +1,5 @@
 package com.cloudimage.core.model
 
-import kotlin.math.maxOf
-
 /**
  * UI-audit R18: the crop rectangle the apply path hands the system —
  * the region of the full image the user chose in the crop preview,
