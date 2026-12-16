@@ -96,6 +96,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -1391,11 +1392,13 @@ private fun CropPreviewSheet(
                     // The frame owns the gesture: the image inside only
                     // renders, and clamping happens in frame fractions.
                     .pointerInput(frameAspect, imageAspect) {
+                        val frameWidth = size.width.toFloat()
+                        val frameHeight = size.height.toFloat()
                         detectDragGestures(
                             onDrag = { change, dragAmount ->
                                 change.consume()
-                                val fx = dragAmount.x / size.width.toFloat()
-                                val fy = dragAmount.y / size.height.toFloat()
+                                val fx = dragAmount.x / frameWidth
+                                val fy = dragAmount.y / frameHeight
                                 // The picture follows the finger; the clamp
                                 // pins it at the covering edge.
                                 offsetX = CropRegionMath.clampOffsetX(frameAspect, imageWidth, offsetX + fx)
