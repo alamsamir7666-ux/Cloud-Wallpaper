@@ -49,13 +49,27 @@ val LocalNavAnimatedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope
  * are read when the node composes, not when the chain is built —
  * a destination's AnimatedVisibilityScope only exists once its
  * content composes.
+ *
+ * [enabled] is the pair's membership switch. The viewer's pager keeps
+ * the shown page's neighbours composed too, and a neighbour's key
+ * matches its own grid card — v1.7.1 shipped exactly that, so on every
+ * viewer exit the pre-composed neighbours configured matches as well
+ * and their morphs flew back over whatever sat between them and their
+ * cards (the search bar included) for the transition's duration before
+ * vanishing. The gate is the caller's notion of the page the viewer is
+ * actually showing; a page the viewer is not showing never joins a
+ * pair. When the flag flips, this factory rebuilds the chain as a
+ * no-op, so a page that stops being shown leaves its pair cleanly.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
-fun Modifier.sharedElementIfPossible(key: String): Modifier =
+fun Modifier.sharedElementIfPossible(
+    key: String,
+    enabled: Boolean = true,
+): Modifier =
     composed {
         val sharedScope = LocalSharedTransitionScope.current
         val visibilityScope = LocalNavAnimatedVisibilityScope.current
-        if (sharedScope == null || visibilityScope == null) {
+        if (!enabled || sharedScope == null || visibilityScope == null) {
             Modifier
         } else {
             with(sharedScope) {

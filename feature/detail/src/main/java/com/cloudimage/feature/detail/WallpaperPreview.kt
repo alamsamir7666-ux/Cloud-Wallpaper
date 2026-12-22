@@ -324,7 +324,16 @@ internal fun WallpaperViewerPage(
                         // the tapped card carries, so the two animate into
                         // each other across the navigation transition. A
                         // no-op whenever the shell has provided no scopes.
-                        .sharedElementIfPossible(SharedElementKeys.forWallpaper(wallpaper)),
+                        // v1.7.2: gated on the page the viewer is showing
+                        // — the pager keeps the neighbours composed, and
+                        // their keys match their own grid cards, so an
+                        // ungated neighbour configured a match too and
+                        // its exit morph flew over everything between it
+                        // and its card (the search bar included).
+                        .sharedElementIfPossible(
+                            SharedElementKeys.forWallpaper(wallpaper),
+                            enabled = isActivePage,
+                        ),
             ) {
                 // Blurred thumbnail backdrop: something rich fills the screen
                 // while (and only while) the original is on its way.
