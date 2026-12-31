@@ -78,7 +78,6 @@ import com.cloudimage.core.designsystem.SharedElementViewport
 import com.cloudimage.core.designsystem.WallpaperCard
 import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.core.search.ImageSearchError
-import com.cloudimage.core.search.SearchAspect
 import com.cloudimage.core.search.SearchSizeTier
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
@@ -86,8 +85,8 @@ import kotlinx.coroutines.flow.filter
 /**
  * UI-audit R16 — one search, two engines behind it.
  *
- * A field with a scope switch (WEB / SOURCES), the aspect chip row
- * beside the size tiers, history per scope, and results that stay: a
+ * A field with a scope switch (WEB / SOURCES), the size chip row
+ * for the web, history per scope, and results that stay: a
  * new run of the same scope keeps the old grid on screen under a
  * "reloading" flag instead of the blank spinner F28 measured. Tapping a
  * result hands the whole result list to the fullscreen viewer, so
@@ -172,15 +171,8 @@ fun SearchScreen(
                 onSelect = viewModel::onScopeSelected,
             )
 
-            // R16: the aspect chips — both scopes verify the shape. The
-            // size tiers stay WEB-only: the sources' hosts have no such
-            // vocabulary, and a chip that lied would break the one model
-            // the audit unified.
-            AspectTierRow(
-                selected = state.aspect,
-                onSelect = viewModel::onAspectSelected,
-            )
-
+            // The size tiers are WEB-only: the sources' hosts have no such
+            // vocabulary.
             if (state.scope == SearchViewModel.SearchScope.WEB) {
                 SizeTierRow(
                     selected = state.sizeTier,
@@ -344,34 +336,6 @@ private fun ScopeChip(
                 .heightIn(min = 48.dp)
                 .semantics { contentDescription = description },
     )
-}
-
-/**
- * UI-audit R16: the aspect chip row — the shape filter the audit put
- * beside the size tiers ("results that match the shape of the screen").
- */
-@Composable
-private fun AspectTierRow(
-    selected: SearchAspect,
-    onSelect: (SearchAspect) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        SearchAspect.entries.forEach { aspect ->
-            FilterChip(
-                selected = aspect == selected,
-                onClick = { onSelect(aspect) },
-                label = { Text(stringResource(aspect.labelRes())) },
-            )
-        }
-    }
 }
 
 /**
@@ -755,15 +719,6 @@ private fun SearchSizeTier.labelRes(): Int =
         SearchSizeTier.FHD -> R.string.search_size_fhd
         SearchSizeTier.QHD -> R.string.search_size_qhd
         SearchSizeTier.UHD -> R.string.search_size_uhd
-    }
-
-@Composable
-private fun SearchAspect.labelRes(): Int =
-    when (this) {
-        SearchAspect.ANY -> R.string.search_aspect_any
-        SearchAspect.PORTRAIT -> R.string.search_aspect_portrait
-        SearchAspect.SQUARE -> R.string.search_aspect_square
-        SearchAspect.LANDSCAPE -> R.string.search_aspect_landscape
     }
 
 private const val PREFETCH_BUFFER = 8

@@ -21,8 +21,8 @@ android {
 
     defaultConfig {
         applicationId = "com.cloudimage.app"
-        versionCode = 76
-        versionName = "1.7.3"
+        versionCode = 77
+        versionName = "1.7.4"
     }
 
     buildFeatures {

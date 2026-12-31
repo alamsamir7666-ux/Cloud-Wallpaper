@@ -16,11 +16,6 @@
     <string name="search_size_qhd">2K+</string>
     <string name="search_size_uhd">4K+</string>
 
-    <!-- UI-audit R16: the aspect chips — the shape filter, beside the size tiers. -->
-    <string name="search_aspect_any">Any shape</string>
-    <string name="search_aspect_portrait">Portrait</string>
-    <string name="search_aspect_square">Square</string>
-    <string name="search_aspect_landscape">Landscape</string>
 
     <string name="search_history_title">Recent searches</string>
     <string name="search_history_clear">Clear search history</string>

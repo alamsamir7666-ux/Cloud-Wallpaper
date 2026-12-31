@@ -58,6 +58,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -153,6 +154,23 @@ fun SettingsScreen(
         item { GridColumnsRow(selected = state.gridColumns, onSelect = viewModel::setGridColumns) }
         item { ThemeModeRow(selected = state.themeMode, onSelect = viewModel::setThemeMode) }
 
+        item { SectionHeader(R.string.settings_section_extensions) }
+        item {
+            LinkRow(
+                icon = Icons.Rounded.Extension,
+                titleRes = R.string.settings_extensions_title,
+                onOpen = onOpenExtensions,
+            )
+        }
+        item {
+            Text(
+                text = stringResource(R.string.settings_extensions_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 64.dp, end = 20.dp, top = 2.dp),
+            )
+        }
+
         item { SectionHeader(R.string.settings_section_rotation) }
         item {
             SwitchRow(
@@ -214,23 +232,6 @@ fun SettingsScreen(
 
         item { SectionHeader(R.string.settings_section_updates) }
         item { UpdateCard(state = state, viewModel = viewModel) }
-
-        item { SectionHeader(R.string.settings_section_extensions) }
-        item {
-            LinkRow(
-                icon = Icons.Rounded.Extension,
-                titleRes = R.string.settings_extensions_title,
-                onOpen = onOpenExtensions,
-            )
-        }
-        item {
-            Text(
-                text = stringResource(R.string.settings_extensions_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 64.dp, end = 20.dp, top = 2.dp),
-            )
-        }
 
         item { SectionHeader(R.string.settings_section_about) }
         item {
@@ -589,12 +590,16 @@ private fun ValueRow(
         Text(
             text = stringResource(titleRes),
             style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            // The value takes the space the title leaves and wraps there,
+            // so a long one can't squeeze the title into a column.
+            modifier = Modifier.weight(1f),
         )
     }
 }
