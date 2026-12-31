@@ -74,6 +74,7 @@ import com.cloudimage.core.data.navigation.TabReselectionSignal
 import com.cloudimage.core.designsystem.AdaptiveGridColumns
 import com.cloudimage.core.designsystem.CloudimageErrorState
 import com.cloudimage.core.designsystem.GridFooter
+import com.cloudimage.core.designsystem.SharedElementViewport
 import com.cloudimage.core.designsystem.WallpaperCard
 import com.cloudimage.core.model.Wallpaper
 import com.cloudimage.core.search.ImageSearchError
@@ -196,44 +197,46 @@ fun SearchScreen(
             LaunchedEffect(state.isFirstLoading) {
                 if (!state.isFirstLoading) pullRequested = false
             }
-            androidx.compose.material3.pulltorefresh.PullToRefreshBox(
-                isRefreshing = pullRequested && state.isFirstLoading,
-                onRefresh = {
-                    if (state.activeQuery != null) {
-                        pullRequested = true
-                        viewModel.onRetry()
+            SharedElementViewport {
+                androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                    isRefreshing = pullRequested && state.isFirstLoading,
+                    onRefresh = {
+                        if (state.activeQuery != null) {
+                            pullRequested = true
+                            viewModel.onRetry()
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    when {
+                        state.isFirstLoading && state.results.isEmpty() -> FullScreenLoading(scope = state.scope)
+
+                        state.isIdle ->
+                            IdleScreen(
+                                scope = state.scope,
+                                history = state.history,
+                                historyState = historyState,
+                                onHistorySelected = viewModel::onSuggestionSelected,
+                                onClearHistory = { showClearHistoryDialog = true },
+                            )
+
+                        state.error != null && state.results.isEmpty() ->
+                            FullScreenError(
+                                error = state.error!!,
+                                onRetry = viewModel::onRetry,
+                            )
+
+                        state.showEmptyState -> EmptyResults()
+
+                        else ->
+                            ResultsGrid(
+                                state = state,
+                                gridState = gridState,
+                                gridWidth = gridWidth,
+                                onWallpaperClick = onWallpaperClick,
+                                onLoadMore = viewModel::loadMore,
+                            )
                     }
-                },
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                when {
-                    state.isFirstLoading && state.results.isEmpty() -> FullScreenLoading(scope = state.scope)
-
-                    state.isIdle ->
-                        IdleScreen(
-                            scope = state.scope,
-                            history = state.history,
-                            historyState = historyState,
-                            onHistorySelected = viewModel::onSuggestionSelected,
-                            onClearHistory = { showClearHistoryDialog = true },
-                        )
-
-                    state.error != null && state.results.isEmpty() ->
-                        FullScreenError(
-                            error = state.error!!,
-                            onRetry = viewModel::onRetry,
-                        )
-
-                    state.showEmptyState -> EmptyResults()
-
-                    else ->
-                        ResultsGrid(
-                            state = state,
-                            gridState = gridState,
-                            gridWidth = gridWidth,
-                            onWallpaperClick = onWallpaperClick,
-                            onLoadMore = viewModel::loadMore,
-                        )
                 }
             }
         }

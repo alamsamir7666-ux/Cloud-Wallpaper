@@ -36,6 +36,7 @@ import com.cloudimage.core.designsystem.AdaptiveGridColumns
 import com.cloudimage.core.designsystem.CloudimageLoadingPlaceholder
 import com.cloudimage.core.designsystem.GridFooter
 import com.cloudimage.core.designsystem.PillTabRow
+import com.cloudimage.core.designsystem.SharedElementViewport
 import com.cloudimage.core.designsystem.WallpaperCard
 import com.cloudimage.core.designsystem.WallpaperCardActions
 import com.cloudimage.core.model.Wallpaper
@@ -117,42 +118,44 @@ internal fun SectionsHome(
                 modifier = Modifier.fillMaxWidth().testTag("browse:home-tabs"),
             )
         }
-        HorizontalPager(
-            state = pagerState,
-            beyondViewportPageCount = 1,
-            modifier = Modifier.fillMaxSize(),
-        ) { page ->
-            val tab = tabs[page]
-            val isCurrentPage = pagerState.settledPage == page
-            if (tab.key == RECENTLY_APPLIED_TAB_KEY) {
-                RecentlyAppliedGrid(
-                    wallpapers = recentlyApplied,
-                    gridColumns = gridColumns,
-                    gridWidth = gridWidth,
-                    isCurrentPage = isCurrentPage,
-                    activeGridState = activeGridState,
-                    onWallpaperClick = onWallpaperClick,
-                    favoriteKeys = favoriteKeys,
-                    downloadedKeys = downloadedKeys,
-                    onToggleFavorite = onToggleFavorite,
-                    onShareLink = onShareLink,
-                )
-            } else {
-                val section = sections.firstOrNull { it.key == tab.key } ?: return@HorizontalPager
-                SectionTabGrid(
-                    section = section,
-                    gridColumns = gridColumns,
-                    gridWidth = gridWidth,
-                    isCurrentPage = isCurrentPage,
-                    activeGridState = activeGridState,
-                    onWallpaperClick = onWallpaperClick,
-                    onLoadMore = { onLoadMoreSection(section.key) },
-                    onOpenSite = onOpenSite,
-                    favoriteKeys = favoriteKeys,
-                    downloadedKeys = downloadedKeys,
-                    onToggleFavorite = onToggleFavorite,
-                    onShareLink = onShareLink,
-                )
+        SharedElementViewport {
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 1,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                val tab = tabs[page]
+                val isCurrentPage = pagerState.settledPage == page
+                if (tab.key == RECENTLY_APPLIED_TAB_KEY) {
+                    RecentlyAppliedGrid(
+                        wallpapers = recentlyApplied,
+                        gridColumns = gridColumns,
+                        gridWidth = gridWidth,
+                        isCurrentPage = isCurrentPage,
+                        activeGridState = activeGridState,
+                        onWallpaperClick = onWallpaperClick,
+                        favoriteKeys = favoriteKeys,
+                        downloadedKeys = downloadedKeys,
+                        onToggleFavorite = onToggleFavorite,
+                        onShareLink = onShareLink,
+                    )
+                } else {
+                    val section = sections.firstOrNull { it.key == tab.key } ?: return@HorizontalPager
+                    SectionTabGrid(
+                        section = section,
+                        gridColumns = gridColumns,
+                        gridWidth = gridWidth,
+                        isCurrentPage = isCurrentPage,
+                        activeGridState = activeGridState,
+                        onWallpaperClick = onWallpaperClick,
+                        onLoadMore = { onLoadMoreSection(section.key) },
+                        onOpenSite = onOpenSite,
+                        favoriteKeys = favoriteKeys,
+                        downloadedKeys = downloadedKeys,
+                        onToggleFavorite = onToggleFavorite,
+                        onShareLink = onShareLink,
+                    )
+                }
             }
         }
     }

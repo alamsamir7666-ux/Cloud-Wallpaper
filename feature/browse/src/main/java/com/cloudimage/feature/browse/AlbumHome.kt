@@ -38,6 +38,7 @@ import com.cloudimage.core.designsystem.AdaptiveGridColumns
 import com.cloudimage.core.designsystem.AlbumCard
 import com.cloudimage.core.designsystem.CloudimageLoadingPlaceholder
 import com.cloudimage.core.designsystem.GridFooter
+import com.cloudimage.core.designsystem.SharedElementViewport
 import com.cloudimage.core.designsystem.WallpaperCard
 import com.cloudimage.core.designsystem.WallpaperCardActions
 import com.cloudimage.core.model.Wallpaper
@@ -101,18 +102,20 @@ internal fun AlbumsHome(
 
         if (scope is AlbumScope.Album) {
             stateHolder.SaveableStateProvider(key = albumScopeStateKey(scope)) {
-                AlbumWallpaperGrid(
-                    content = content,
-                    gridColumns = gridColumns,
-                    gridWidth = gridWidth,
-                    onWallpaperClick = onWallpaperClick,
-                    onRetry = onRetry,
-                    onOpenSite = onOpenSite,
-                    favoriteKeys = favoriteKeys,
-                    downloadedKeys = downloadedKeys,
-                    onToggleFavorite = onToggleFavorite,
-                    onShareLink = onShareLink,
-                )
+                SharedElementViewport {
+                    AlbumWallpaperGrid(
+                        content = content,
+                        gridColumns = gridColumns,
+                        gridWidth = gridWidth,
+                        onWallpaperClick = onWallpaperClick,
+                        onRetry = onRetry,
+                        onOpenSite = onOpenSite,
+                        favoriteKeys = favoriteKeys,
+                        downloadedKeys = downloadedKeys,
+                        onToggleFavorite = onToggleFavorite,
+                        onShareLink = onShareLink,
+                    )
+                }
             }
         } else {
             stateHolder.SaveableStateProvider(key = albumScopeStateKey(scope)) {

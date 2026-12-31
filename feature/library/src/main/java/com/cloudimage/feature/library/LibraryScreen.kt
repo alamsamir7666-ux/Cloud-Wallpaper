@@ -66,6 +66,7 @@ import com.cloudimage.core.data.navigation.TabReselectionSignal
 import com.cloudimage.core.designsystem.AdaptiveGridColumns
 import com.cloudimage.core.designsystem.CloudimageEmptyState
 import com.cloudimage.core.designsystem.PillTabRow
+import com.cloudimage.core.designsystem.SharedElementViewport
 import com.cloudimage.core.designsystem.WallpaperCard
 import com.cloudimage.core.model.HistoryAction
 import com.cloudimage.core.model.HistoryEntry
@@ -193,66 +194,68 @@ fun LibraryScreen(
                 onSelect = { selectedTab = it },
             )
 
-            HorizontalPager(
-                state = pagerState,
-                beyondViewportPageCount = 1,
-                modifier = Modifier.fillMaxSize(),
-            ) { page ->
-                when (LibraryTab.entries[page]) {
-                    LibraryTab.FAVORITES ->
-                        if (state.hasFavorites) {
-                            FavoritesGrid(
-                                state = state,
-                                gridState = favoritesGridState,
-                                gridWidth = gridWidth,
-                                onWallpaperClick = onWallpaperClick,
-                                onRemove = viewModel::removeFromFavorites,
-                            )
-                        } else {
-                            LibraryEmpty(
-                                icon = Icons.Rounded.Favorite,
-                                titleRes = R.string.library_empty_favorites_title,
-                                bodyRes = R.string.library_empty_favorites_body,
-                                actionLabelRes = R.string.library_empty_browse_action,
-                                onAction = onBrowseWallpapers,
-                            )
-                        }
+            SharedElementViewport {
+                HorizontalPager(
+                    state = pagerState,
+                    beyondViewportPageCount = 1,
+                    modifier = Modifier.fillMaxSize(),
+                ) { page ->
+                    when (LibraryTab.entries[page]) {
+                        LibraryTab.FAVORITES ->
+                            if (state.hasFavorites) {
+                                FavoritesGrid(
+                                    state = state,
+                                    gridState = favoritesGridState,
+                                    gridWidth = gridWidth,
+                                    onWallpaperClick = onWallpaperClick,
+                                    onRemove = viewModel::removeFromFavorites,
+                                )
+                            } else {
+                                LibraryEmpty(
+                                    icon = Icons.Rounded.Favorite,
+                                    titleRes = R.string.library_empty_favorites_title,
+                                    bodyRes = R.string.library_empty_favorites_body,
+                                    actionLabelRes = R.string.library_empty_browse_action,
+                                    onAction = onBrowseWallpapers,
+                                )
+                            }
 
-                    LibraryTab.HISTORY ->
-                        if (state.hasHistory) {
-                            HistoryList(
-                                history = state.history,
-                                listState = historyListState,
-                                onWallpaperClick = onWallpaperClick,
-                            )
-                        } else {
-                            LibraryEmpty(
-                                icon = Icons.Rounded.HistoryEdu,
-                                titleRes = R.string.library_empty_history_title,
-                                bodyRes = R.string.library_empty_history_body,
-                                actionLabelRes = R.string.library_empty_browse_action,
-                                onAction = onBrowseWallpapers,
-                            )
-                        }
+                        LibraryTab.HISTORY ->
+                            if (state.hasHistory) {
+                                HistoryList(
+                                    history = state.history,
+                                    listState = historyListState,
+                                    onWallpaperClick = onWallpaperClick,
+                                )
+                            } else {
+                                LibraryEmpty(
+                                    icon = Icons.Rounded.HistoryEdu,
+                                    titleRes = R.string.library_empty_history_title,
+                                    bodyRes = R.string.library_empty_history_body,
+                                    actionLabelRes = R.string.library_empty_browse_action,
+                                    onAction = onBrowseWallpapers,
+                                )
+                            }
 
-                    LibraryTab.DOWNLOADS ->
-                        if (state.hasDownloads) {
-                            DownloadsGrid(
-                                state = state,
-                                gridState = downloadsGridState,
-                                gridWidth = gridWidth,
-                                onWallpaperClick = onWallpaperClick,
-                                onToggleFavorite = viewModel::toggleFavorite,
-                            )
-                        } else {
-                            LibraryEmpty(
-                                icon = Icons.Rounded.Download,
-                                titleRes = R.string.library_empty_downloads_title,
-                                bodyRes = R.string.library_empty_downloads_body,
-                                actionLabelRes = R.string.library_empty_browse_action,
-                                onAction = onBrowseWallpapers,
-                            )
-                        }
+                        LibraryTab.DOWNLOADS ->
+                            if (state.hasDownloads) {
+                                DownloadsGrid(
+                                    state = state,
+                                    gridState = downloadsGridState,
+                                    gridWidth = gridWidth,
+                                    onWallpaperClick = onWallpaperClick,
+                                    onToggleFavorite = viewModel::toggleFavorite,
+                                )
+                            } else {
+                                LibraryEmpty(
+                                    icon = Icons.Rounded.Download,
+                                    titleRes = R.string.library_empty_downloads_title,
+                                    bodyRes = R.string.library_empty_downloads_body,
+                                    actionLabelRes = R.string.library_empty_browse_action,
+                                    onAction = onBrowseWallpapers,
+                                )
+                            }
+                    }
                 }
             }
         }
