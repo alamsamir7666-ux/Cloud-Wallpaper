@@ -3,7 +3,6 @@ package com.cloudimage.app.ui
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -127,7 +126,7 @@ private fun CloudimageAppScaffold(
             navController = navController,
             viewerSession = viewModel.viewerSession,
             reselectionSignal = viewModel.tabReselectionSignal,
-            modifier = Modifier.padding(innerPadding),
+            screenPadding = innerPadding,
         )
     }
 }

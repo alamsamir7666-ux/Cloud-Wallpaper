@@ -1,5 +1,6 @@
 package com.cloudimage.app.ui.theme
 
+import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -8,7 +9,12 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import com.cloudimage.core.designsystem.SystemBarSurfaces
 import com.cloudimage.core.model.ThemeMode
 
 private val LightColors =
@@ -166,10 +172,37 @@ fun CloudimageTheme(
             else -> LightColors
         }
 
+    SystemBarIcons(lightBackground = colorScheme.background.luminance() > 0.5f)
+
     MaterialTheme(
         colorScheme = colorScheme,
         typography = CloudimageTypography,
         shapes = CloudimageShapes,
         content = content,
     )
+}
+
+/**
+ * Dark icons over a light background, light icons otherwise — including
+ * while a screen has something dark behind the bars. Follows the app's
+ * own theme, which can differ from the system's.
+ */
+@Composable
+private fun SystemBarIcons(lightBackground: Boolean) {
+    val view = LocalView.current
+    val overDark = SystemBarSurfaces.darkCount > 0
+    DisposableEffect(view, lightBackground, overDark) {
+        val window = (view.context as? Activity)?.window
+        if (window != null) {
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = lightBackground && !overDark
+            controller.isAppearanceLightNavigationBars = lightBackground && !overDark
+            // Three-button navigation gets a system scrim by default, which
+            // would sit as a pale strip under the fullscreen viewer.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = !overDark
+            }
+        }
+        onDispose {}
+    }
 }

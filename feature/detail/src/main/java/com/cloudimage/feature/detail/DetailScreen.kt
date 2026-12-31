@@ -1,6 +1,5 @@
 package com.cloudimage.feature.detail
 
-import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -103,7 +102,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -114,12 +112,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.cloudimage.core.data.repository.ApplyTarget
+import com.cloudimage.core.designsystem.DarkBehindSystemBars
 import com.cloudimage.core.designsystem.PillTabRow
 import com.cloudimage.core.model.ContentRating
 import com.cloudimage.core.model.CropRect
@@ -178,20 +176,9 @@ fun DetailScreen(
     // its own.
     var chromeVisible by remember { mutableStateOf(true) }
 
-    // UI-audit R04: the viewer is the one screen that owns a dark
-    // surface edge-to-edge, so its status-bar icons go light while it
-    // shows and return to whatever they were when it leaves. The
-    // activity is edge-to-edge from the splash screen onward; without
-    // this call the bar's icons keep the system style the rest of the
-    // app chose, which washes out over dark wallpapers.
-    val view = LocalView.current
-    DisposableEffect(view) {
-        val window = (view.context as Activity).window
-        val controller = WindowCompat.getInsetsController(window, view)
-        val previous = controller.isAppearanceLightStatusBars
-        controller.isAppearanceLightStatusBars = false
-        onDispose { controller.isAppearanceLightStatusBars = previous }
-    }
+    // UI-audit R04: the viewer is dark edge to edge, so the system bar
+    // icons go light while it shows.
+    DarkBehindSystemBars()
 
     // The browsing list: the grid this viewer was opened from (parked in
     // the ViewerSession), grown by the lookalike fallback when nothing
@@ -512,9 +499,8 @@ private fun ScrimIconButton(
  * else moved into on-demand sheets.
  *
  * The bar is width-honest on the audit's own 360 dp model: the Set
- * button is the only flexible piece (weight + fill=false), so when the
- * remembered-target suffix (R09) runs out of room it elides first — the
- * primary "Set wallpaper" label yields last. The four trailing actions
+ * button is the only flexible piece (weight + fill=false), with the
+ * remembered target (R09) on a second line. The four trailing actions
  * are 40 dp circles, the size the audit's Table 8 itself gives the
  * download and share buttons; the info circle carries the similar-count
  * badge (§8.5's "small label on the bar"), and the download's byte
@@ -577,9 +563,7 @@ private fun FloatingActionBar(
                 enabled = !applyBusy,
                 // The one flexible piece: keeps its intrinsic width while
                 // the bar has room and yields to the fixed circles when it
-                // hasn't. The label and the target suffix are ONE text, so
-                // the row's squeeze erodes the suffix tail (" · Home screen")
-                // before the primary label ever clips.
+                // hasn't.
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp),
                 modifier = Modifier.weight(1f, fill = false),
             ) {
@@ -593,21 +577,25 @@ private fun FloatingActionBar(
                     Icon(Icons.Rounded.Wallpaper, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.width(6.dp))
-                Text(
-                    text =
-                        if (lastApplyTarget != null) {
-                            // The remembered target rides the button as a
-                            // suffix, so the one-tap apply never feels like a
-                            // guess — and it is the first thing to give way
-                            // when the bar is tight.
-                            stringResource(R.string.detail_set_wallpaper) + " · $targetLabel"
-                        } else {
-                            stringResource(R.string.detail_set_wallpaper)
-                        },
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // The remembered target sits on its own line: as a suffix
+                // it did not fit beside the four circles and was cut off.
+                Column {
+                    Text(
+                        text = stringResource(R.string.detail_set_wallpaper),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (lastApplyTarget != null) {
+                        Text(
+                            text = targetLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
             if (lastApplyTarget != null) {
                 CircleActionButton(
