@@ -92,6 +92,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.ColorPainter
@@ -519,9 +520,8 @@ private fun ScrimIconButton(
  * badge (§8.5's "small label on the bar"), and the download's byte
  * label rides INSIDE the bar so its height never changes mid-download.
  *
- * The 60% black surface is the R01 contrast decision carried over: the
- * content at full opacity reads 5.74:1 over a white wallpaper, and the
- * bar needs no gradient beneath it anymore.
+ * The bar itself draws no background: each button carries its own fill,
+ * and the download's byte label carries a shadow to stay readable.
  */
 @Composable
 private fun FloatingActionBar(
@@ -557,9 +557,7 @@ private fun FloatingActionBar(
         }
     Surface(
         shape = RoundedCornerShape(50),
-        // R01's contrast decision, now the bar's own: 60% black behind
-        // full-opacity content (5.74:1 on a white wallpaper).
-        color = Color.Black.copy(alpha = 0.60f),
+        color = Color.Transparent,
         contentColor = Color.White,
         modifier =
             modifier
@@ -729,9 +727,12 @@ private fun DownloadButton(
                 }
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
-                // R01's contrast decision: full-opacity text on the bar's
-                // own 60% black (5.74:1 over a white wallpaper).
+                // White with a dark shadow: no bar sits behind it, and
+                // the wallpaper there may be white.
+                style =
+                    MaterialTheme.typography.labelSmall.copy(
+                        shadow = Shadow(color = Color.Black, blurRadius = 8f),
+                    ),
                 color = Color.White,
                 maxLines = 1,
                 modifier = Modifier.padding(end = 8.dp),
