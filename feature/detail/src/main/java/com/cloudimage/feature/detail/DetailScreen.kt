@@ -1381,53 +1381,63 @@ private fun CropPreviewSheet(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
         )
         Spacer(Modifier.height(12.dp))
-        BoxWithConstraints(
+        // The frame is as tall as the whole screen is shaped, so it takes
+        // only the height the title and buttons leave: sized by width, it
+        // pushed the buttons off the bottom of the sheet.
+        Box(
+            contentAlignment = Alignment.Center,
             modifier =
                 Modifier
+                    .weight(1f, fill = false)
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .aspectRatio(frameAspect)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    // The frame owns the gesture: the image inside only
-                    // renders, and clamping happens in frame fractions.
-                    .pointerInput(frameAspect, imageAspect) {
-                        val frameWidth = size.width.toFloat()
-                        val frameHeight = size.height.toFloat()
-                        detectDragGestures(
-                            onDrag = { change, dragAmount ->
-                                change.consume()
-                                val fx = dragAmount.x / frameWidth
-                                val fy = dragAmount.y / frameHeight
-                                // The picture follows the finger; the clamp
-                                // pins it at the covering edge.
-                                offsetX = CropRegionMath.clampOffsetX(frameAspect, imageWidth, offsetX + fx)
-                                offsetY = CropRegionMath.clampOffsetY(imageHeight, offsetY + fy)
-                            },
-                        )
-                    }.testTag("detail:crop:frame"),
+                    .padding(horizontal = 24.dp),
         ) {
-            // The image, sized to exactly the cover dimensions and
-            // translated by the clamped offsets (fractions of the
-            // frame's own pixel size). requiredWidth/requiredHeight
-            // bypass the frame's constraints on purpose — a wide image
-            // must overflow so its middle can slide into view.
-            val frameWidthPx = constraints.maxWidth.toFloat()
-            val frameHeightPx = constraints.maxHeight.toFloat()
-            AsyncImage(
-                model = wallpaper.fullUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
+            BoxWithConstraints(
                 modifier =
                     Modifier
-                        .align(Alignment.Center)
-                        .requiredWidth(maxWidth * (imageWidth / frameAspect))
-                        .requiredHeight(maxHeight * imageHeight)
-                        .graphicsLayer {
-                            translationX = offsetX * frameWidthPx
-                            translationY = offsetY * frameHeightPx
-                        },
-            )
+                        .aspectRatio(frameAspect, matchHeightConstraintsFirst = true)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        // The frame owns the gesture: the image inside only
+                        // renders, and clamping happens in frame fractions.
+                        .pointerInput(frameAspect, imageAspect) {
+                            val frameWidth = size.width.toFloat()
+                            val frameHeight = size.height.toFloat()
+                            detectDragGestures(
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    val fx = dragAmount.x / frameWidth
+                                    val fy = dragAmount.y / frameHeight
+                                    // The picture follows the finger; the clamp
+                                    // pins it at the covering edge.
+                                    offsetX = CropRegionMath.clampOffsetX(frameAspect, imageWidth, offsetX + fx)
+                                    offsetY = CropRegionMath.clampOffsetY(imageHeight, offsetY + fy)
+                                },
+                            )
+                        }.testTag("detail:crop:frame"),
+            ) {
+                // The image, sized to exactly the cover dimensions and
+                // translated by the clamped offsets (fractions of the
+                // frame's own pixel size). requiredWidth/requiredHeight
+                // bypass the frame's constraints on purpose — a wide image
+                // must overflow so its middle can slide into view.
+                val frameWidthPx = constraints.maxWidth.toFloat()
+                val frameHeightPx = constraints.maxHeight.toFloat()
+                AsyncImage(
+                    model = wallpaper.fullUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier =
+                        Modifier
+                            .align(Alignment.Center)
+                            .requiredWidth(maxWidth * (imageWidth / frameAspect))
+                            .requiredHeight(maxHeight * imageHeight)
+                            .graphicsLayer {
+                                translationX = offsetX * frameWidthPx
+                                translationY = offsetY * frameHeightPx
+                            },
+                )
+            }
         }
         Text(
             text =
